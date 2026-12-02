@@ -67,7 +67,11 @@ public final class JcAiSolver {
             "nvidia/nemotron-3.5-lightning:free"
     };
 
-    /** Default keys. The runtime dialog (prefs "jc_ai"/"keys") overrides these. */
+    /**
+     * Default keys. The runtime dialog (prefs "jc_ai"/"keys") overrides these.
+     * Placeholder only: never commit a live key (GitHub push protection rejects it).
+     * Replace before building, or enter a key at runtime when the solver asks.
+     */
     private static final String[] KUNCI = {
             "sk-or-v1-ISI_KEY_OPENROUTER_KAMU"
     };

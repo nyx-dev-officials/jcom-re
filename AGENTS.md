@@ -40,11 +40,16 @@ test tools. It is not official software. It contains:
 
 ## Secrets in this repo
 
-This repo publishes, on purpose (for 1:1 reproducibility):
-
-- an **OpenRouter API key** hard-coded in `build/jc-ai/JcAiSolver.java` (`KUNCI`) and inside the
-  shipped APK. Revoke it at https://openrouter.ai/keys before any real deployment.
-- the **keystore** `build/jcom-rebuild.keystore` and its password `jcomre2026`.
+- **OpenRouter key.** `build/jc-ai/JcAiSolver.java` ships a placeholder
+  (`sk-or-v1-ISI_KEY_OPENROUTER_KAMU`) because GitHub push protection blocks committing the live
+  key. The **pre-built APKs in `build/` still embed the original live key** (they were built
+  before the placeholder was substituted). Two ways to use a key with a rebuild:
+  1. replace the placeholder in `KUNCI` before building, or
+  2. enter a key at runtime — the solver shows a key dialog (`jc_ai → keys` pref) when no usable
+     key is configured.
+  Revoke any exposed key at https://openrouter.ai/keys.
+- the **keystore** `build/jcom-rebuild.keystore` and its password `jcomre2026` (public by design,
+  for repro).
 - the exit/activation codes `152298` (exit / activation) and `11`–`16` (v2 actions).
 
 ## Current state (2026-12-02)

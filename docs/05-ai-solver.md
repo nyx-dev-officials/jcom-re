@@ -60,6 +60,10 @@ A, B, C, D, or E. No punctuation, no explanation."*
 Key rotation: prefs `jc_ai → keys` (comma separated) override the built-in `KUNCI` array.
 `429 / 401 / 402 / 403` or an unparseable reply advances to the next key.
 
+`KUNCI` in the public source is a placeholder (`sk-or-v1-ISI_KEY_OPENROUTER_KAMU`) because GitHub
+push protection rejects live keys. If no usable key exists, the solver calls `mintaKunci()` and
+prompts for one at runtime. The pre-built APKs in `build/` embed the original key.
+
 Reply parsing: first standalone `A`–`E` in `choices[0].message.content`.
 
 ### Why `reasoning: {enabled:false}`

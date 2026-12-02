@@ -15,6 +15,10 @@ build/install-final.sh.orig
 build/jcom-patched-signed.apk
 build/*.idsig
 
+# local secrets (never commit a live API key)
+build/jc-ai/openrouter.key
+*.key.txt
+
 # build intermediates
 build/jc-ai/cls/
 build/jc-ai/dex/

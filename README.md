@@ -64,16 +64,15 @@ bash build/jc-ai/build_fake_exam.sh
 
 Details, toolchain versions and the v2 hand build are in [`docs/03-build.md`](docs/03-build.md).
 
-## Warning: secrets are published
+## Secrets
 
-By design, for 1:1 reproducibility this repo contains:
-
-- a hard-coded **OpenRouter API key** in `build/jc-ai/JcAiSolver.java` and inside the APKs
-- the **keystore** and its password
-- the activation/exit codes
-
-Revoke the API key at <https://openrouter.ai/keys> before deploying anything. The key being
-public means anyone can spend its quota.
+- The **keystore** (`build/jcom-rebuild.keystore`, pass `jcomre2026`) and the activation/exit
+  codes are public by design, for reproducibility.
+- The **OpenRouter key** is a placeholder in `build/jc-ai/JcAiSolver.java` because GitHub push
+  protection blocks committing live keys. The pre-built APKs in `build/` were made before that
+  substitution and still embed the original key. To build a working APK, replace the placeholder
+  (or enter a key at runtime when the solver asks). Revoke any exposed key at
+  <https://openrouter.ai/keys>.
 
 ## Disclaimer
 

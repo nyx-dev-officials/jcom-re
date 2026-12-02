@@ -67,7 +67,9 @@ All rebuilds are signed with cert SHA-256
    They are unused but should be removed for a clean build. Rebuild + re-verify afterwards.
 2. **OpenRouter free quota** — the solver depends on free models; when the daily cap is hit the
    pill shows `Error`. Consider a paid key or more fallback models.
-3. **Hard-coded key** — `JcAiSolver.KUNCI` is live and now public. Revoke/rotate before use.
+3. **Hard-coded key** — `JcAiSolver.KUNCI` is a placeholder in source (GitHub push protection
+   blocked the live key), but the APKs committed in `build/` still embed the original live key.
+   Revoke/rotate that key at <https://openrouter.ai/keys> before real use.
 4. **Model list staleness** — `llama-3.3-70b` and `gemma-3-27b` were removed from OpenRouter and
    return 404. Do not reintroduce them. Re-probe with `models_probe.py` when updating.
 5. **v2 rebuild is manual** — the v2 patch series is not a script (see
