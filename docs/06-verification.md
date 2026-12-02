@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,641,347 | `eaea27b237d16fd45782fdfc1c58afbc` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,641,347 | `342f50d78d8a61ca9c16246ab98a8310` |
+| `build/jcom-v1-ai-signed.apk` | 32,653,635 | `c4900b924cc6e55208550d6c6fef8022` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,653,635 | `b2f40df3e5988f41c764e30091289cb3` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -35,6 +35,9 @@ All rebuilds are signed with cert SHA-256
 | Gemini PGK accuracy | `probe_gemini.py`, 20 questions | 16/20 exact, 3 partial, avg 1.7 s (`gemini-3.5-flash-lite`) |
 | Gemini 2.5 models retired | `models` list + 404 | must not be used as the primary |
 | audit pass (2nd call) | same probe, `app` mode | 15/20 — worse than one pass, default off |
+| code 13/14 wired | dexdump of `classes3.dex` | `kode()` invokes `JcAiSolver.salinKeAi` and `salinSemua` |
+| updater compiled | dex scan | `api.github.com`, `unduh`, download-complete receiver present |
+| install permission | `aapt2 dump permissions` | `REQUEST_INSTALL_PACKAGES` in both AI builds |
 | `12` toggle present | dex scan of `classes3.dex` | `JcKode` + `startLockTask` present in v1, v1-ai, clone |
 | v1-ai and clone keep the AI pill | dex scan | `JcAiSolver;->buka` reachable from `BrowserApp.kode` |
 | `solver.js` matches the Java | `extract_js.py` regeneration | byte-identical |

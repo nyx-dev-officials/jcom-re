@@ -20,8 +20,13 @@ All rebuilds share signing cert SHA-256
 - AI solver (`classes5.dex`): reads the CBT DOM, asks Gemini (OpenRouter as fallback), clicks
   **every** correct option (pilihan ganda kompleks), then clicks next. Temperature 0, reasoning
   and thinking disabled. ~1–2 s per question.
-- Chat panel: `💬` on the pill opens "Tanya AI" — ask about the material or paste a question.
-  Long-press `💬` to change the API key.
+- Chat panel: `💬` on the pill opens "Tanya AI" — navy/gold, expandable to fullscreen. Ask about
+  the material or paste a question. Long-press `💬` to change the API key.
+- Codes `13` / `14` in the "Keluar ujian" dialog: copy the current soal (question + A-E, 1:1) and
+  ask the AI in one step / copy every soal on the page and ask for all answers.
+- Update checker: opening the pill asks GitHub for the latest release and offers to download and
+  install it (system installer prompt, `REQUEST_INSTALL_PACKAGES`). New releases need a higher
+  tag/`versionCode`.
 - Two providers, picked by key prefix: `AQ.…` / `AIza…` Gemini free tier (own Google account, no
   card), `sk-or-…` OpenRouter. The AI builds ship with both keys baked in, so nothing has to be
   typed.

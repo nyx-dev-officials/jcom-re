@@ -34,6 +34,7 @@ python "$REPO/build/jc-ai/patch_clone_no_activation.py" "$DST"
 
 echo "== 3c. exit dialog + 12 safety toggle =="
 python "$REPO/build/jc-ai/patch_pin_toggle.py" "$DST"
+python "$REPO/build/jc-ai/patch_update_perm.py" "$DST"
 
 echo "== 4. compile module -> classes5.dex =="
 cd "$REPO/build/jc-ai"

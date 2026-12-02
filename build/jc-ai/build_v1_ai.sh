@@ -22,6 +22,7 @@ ls -l dex/classes.dex
 
 echo "== 1b. exit dialog + 12 safety toggle =="
 python "$REPO/build/jc-ai/patch_pin_toggle.py" "$WORK/base2"
+python "$REPO/build/jc-ai/patch_update_perm.py" "$WORK/base2"
 
 echo "== 2. APKEditor build =="
 cd "$WORK"

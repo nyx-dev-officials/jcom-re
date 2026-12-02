@@ -2,19 +2,33 @@ package com.jcomdroid_universal.jh;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.widget.EditText;
@@ -58,14 +72,13 @@ public final class JcAiSolver {
     private static final String TITLE = "JCOM v1";
 
     /**
-     * Handles both question shapes. Pilihan ganda kompleks (PGK) has more than one correct
-     * option; those must all be answered, so the model returns a letter set, not one letter.
+     * Answers directly: letters only, nothing else. Pilihan ganda kompleks (PGK) has more than
+     * one correct option, so the model returns a letter set when several are correct.
      */
-    private static final String SISTEM = "You are an Indonesian exam solver for SMA. Read the "
-            + "question and options carefully. If the question asks for one answer, reply with "
-            + "exactly ONE uppercase letter (A-E). If it asks which statements are correct and "
-            + "more than one can be, reply with ALL correct letters, comma separated, ascending, "
-            + "for example A,C,D. Never explain, never add words.";
+    private static final String SISTEM = "You are an Indonesian SMA exam solver. Answer directly "
+            + "with the correct option letters and nothing else. One correct option: one letter, "
+            + "e.g. B. Several correct options (PGK): all of them, comma separated, ascending, "
+            + "e.g. A,C,D. No explanation, no restating the question, no words.";
 
     /** Second pass: re-read the question and audit the proposed answer. */
     private static final String SISTEM_VERIF = "You are a meticulous Indonesian exam checker. "
@@ -301,6 +314,220 @@ public final class JcAiSolver {
                 root.setY(px(root.getResources().getDisplayMetrics().density, 92));
             }
         });
+
+        cekUpdate();
+    }
+
+    // ---------------------------------------------------------------- update
+
+    /**
+     * Asks GitHub for the latest release and offers to install it when its tag is a higher
+     * versionNumber than this build. Silent on any failure (offline, rate limit, no assets).
+     * The APK is downloaded by DownloadManager into the app's external files dir, so no storage
+     * permission is needed, and the system installer is handed a content:// URI.
+     */
+    private static final String API_RILIS =
+            "https://api.github.com/repos/nyx-dev-officials/jcom-re/releases/latest";
+
+    private static void cekUpdate() {
+        if (akt == null) {
+            return;
+        }
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    String txt = ambil(API_RILIS);
+                    if (txt == null || txt.length() == 0) {
+                        return;
+                    }
+                    JSONObject o = new JSONObject(txt);
+                    if (o.optBoolean("draft", false) || o.optBoolean("prerelease", false)) {
+                        return;
+                    }
+                    final String tag = o.optString("tag_name", "");
+                    if (angkaVersi(tag) <= versiTerpasang()) {
+                        return;
+                    }
+                    final String url = pilihAset(o.optJSONArray("assets"));
+                    if (url == null) {
+                        return;
+                    }
+                    UI.post(new Runnable() {
+                        public void run() {
+                            tanyaUpdate(tag, url);
+                        }
+                    });
+                } catch (Throwable t) {
+                    // offline, 403 rate limit, malformed JSON: no update prompt
+                }
+            }
+        });
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** "v31.0-r1" -> 31, "v32" -> 32, junk -> 0. */
+    private static int angkaVersi(String tag) {
+        if (tag == null) {
+            return 0;
+        }
+        int i = 0;
+        while (i < tag.length() && !Character.isDigit(tag.charAt(i))) {
+            i++;
+        }
+        int d = 0;
+        while (i < tag.length() && Character.isDigit(tag.charAt(i)) && d < 100000) {
+            d = d * 10 + (tag.charAt(i) - '0');
+            i++;
+        }
+        return d;
+    }
+
+    private static int versiTerpasang() {
+        try {
+            return akt.getPackageManager()
+                    .getPackageInfo(akt.getPackageName(), 0).versionCode;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** Asset for this variant: the clone ends in ".ai", everything else is the normal AI build. */
+    private static String pilihAset(JSONArray as) {
+        if (as == null) {
+            return null;
+        }
+        String mau = akt.getPackageName().endsWith(".ai")
+                ? "jcom-v1-ai-clone-signed.apk" : "jcom-v1-ai-signed.apk";
+        String cadangan = null;
+        for (int i = 0; i < as.length(); i++) {
+            JSONObject a = as.optJSONObject(i);
+            if (a == null) {
+                continue;
+            }
+            String nama = a.optString("name", "");
+            String url = a.optString("browser_download_url", "");
+            if (url.length() == 0) {
+                continue;
+            }
+            if (nama.equals(mau)) {
+                return url;
+            }
+            if (cadangan == null && nama.endsWith(".apk")) {
+                cadangan = url;
+            }
+        }
+        return cadangan;
+    }
+
+    private static void tanyaUpdate(String tag, final String url) {
+        if (akt == null) {
+            return;
+        }
+        new AlertDialog.Builder(akt)
+                .setTitle("Update tersedia")
+                .setMessage("Versi baru " + tag + " sudah dirilis.\n\nDownload sekarang? "
+                        + "Setelah selesai, Android akan menanyakan izin pasang aplikasi.")
+                .setPositiveButton("Download", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        unduh(url);
+                    }
+                })
+                .setNegativeButton("Nanti", null)
+                .show();
+    }
+
+    private static void unduh(String url) {
+        try {
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+            r.setTitle("JCOM update");
+            r.setDescription("Mengunduh pembaruan…");
+            r.setMimeType("application/vnd.android.package-archive");
+            r.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setDestinationInExternalFilesDir(akt, Environment.DIRECTORY_DOWNLOADS,
+                    "jcom-update.apk");
+            final DownloadManager dm = (DownloadManager) akt
+                    .getSystemService(Context.DOWNLOAD_SERVICE);
+            final long id = dm.enqueue(r);
+            atur("Mengunduh…", BIRU);
+
+            BroadcastReceiver selesai = new BroadcastReceiver() {
+                public void onReceive(Context c, Intent i) {
+                    long dapat = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                    if (dapat != id) {
+                        return;
+                    }
+                    try {
+                        akt.unregisterReceiver(this);
+                    } catch (Throwable t) {
+                        // already gone
+                    }
+                    Uri apk = null;
+                    try {
+                        apk = dm.getUriForDownloadedFile(id);
+                    } catch (Throwable t) {
+                        // fall through to the error below
+                    }
+                    pasangApk(apk);
+                }
+            };
+            IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+            if (Build.VERSION.SDK_INT >= 33) {
+                akt.registerReceiver(selesai, f, Context.RECEIVER_EXPORTED);
+            } else {
+                akt.registerReceiver(selesai, f);
+            }
+        } catch (Throwable t) {
+            atur("Gagal unduh", MERAH);
+        }
+    }
+
+    private static void pasangApk(Uri apk) {
+        if (apk == null) {
+            atur("Gagal unduh", MERAH);
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(apk, "application/vnd.android.package-archive");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            akt.startActivity(i);
+        } catch (Throwable t) {
+            // Android blocks the installer until this app is allowed to install packages.
+            try {
+                Intent s = new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES",
+                        Uri.parse("package:" + akt.getPackageName()));
+                s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                akt.startActivity(s);
+                atur("Izinkan pasang aplikasi", KUNING);
+            } catch (Throwable t2) {
+                atur("Buka pengaturan manual", MERAH);
+            }
+        }
+    }
+
+    /** Plain GET, used only by the update check. */
+    private static String ambil(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setRequestMethod("GET");
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(12000);
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+            c.setRequestProperty("User-Agent", "jcom-re-updater");
+            int code = c.getResponseCode();
+            if (code >= 400) {
+                return null;
+            }
+            return baca(c.getInputStream());
+        } finally {
+            try {
+                c.disconnect();
+            } catch (Throwable t) {
+                // ignore
+            }
+        }
     }
 
     private static void setDot(int warna) {
@@ -526,25 +753,68 @@ public final class JcAiSolver {
 
     // ----------------------------------------------------------------- chat
 
-    private static final String SISTEM_CHAT = "Kamu asisten belajar untuk siswa SMA di Indonesia. "
-            + "Jawab dalam bahasa Indonesia yang ringkas dan jelas, boleh menjelaskan langkah. "
-            + "Kalau yang dikirim adalah soal pilihan ganda, sebutkan jawaban yang benar dan "
-            + "alasannya singkat.";
+    private static final String SISTEM_CHAT = "Jawab langsung dan singkat, bahasa Indonesia, "
+            + "maksimal 2 kalimat. Kalau yang dikirim soal pilihan ganda, tulis huruf jawabannya "
+            + "dulu (mis. B, atau A,C,D kalau benar lebih dari satu), baru satu kalimat alasan. "
+            + "Tanpa basa-basi, tanpa mengulang soal.";
 
     /** Last few turns, "Siswa: ..." / "AI: ...". Kept in memory only. */
     private static final List<String> RIWAYAT = new ArrayList<String>();
-    private static AlertDialog chatDlg;
+    private static Dialog chatDlg;
     private static boolean nunggu;
+    private static int chatTok = 220;
 
     private static void chat() {
+        chatTok = 220;
+        chat(null, false);
+    }
+
+    /**
+     * @param awal  text to put in the input box (code 13/14 pre-fill the current soal)
+     * @param auto  send immediately once the dialog is up
+     */
+    private static void chat(final String awal, final boolean auto) {
         if (akt == null) {
             return;
         }
-        float d = akt.getResources().getDisplayMetrics().density;
+        final float d = akt.getResources().getDisplayMetrics().density;
+
+        final Dialog dlg = new Dialog(akt);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout box = new LinearLayout(akt);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(px(d, 12), px(d, 8), px(d, 12), px(d, 8));
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setCornerRadius(px(d, 14));
+        pbg.setColor(0xFF0E2246);
+        pbg.setStroke(Math.max(1, (int) (d * 0.8f)), 0x33FFFFFF);
+        box.setBackground(pbg);
+        box.setPadding(px(d, 12), px(d, 10), px(d, 12), px(d, 10));
+
+        LinearLayout kepala = new LinearLayout(akt);
+        kepala.setOrientation(LinearLayout.HORIZONTAL);
+        kepala.setGravity(Gravity.CENTER_VERTICAL);
+        TextView judul = new TextView(akt);
+        judul.setText("Tanya AI");
+        judul.setTextSize(15.0f);
+        judul.setTextColor(0xFFE8EEF9);
+        judul.setTypeface(judul.getTypeface(), android.graphics.Typeface.BOLD);
+        kepala.addView(judul);
+        View sp = new View(akt);
+        kepala.addView(sp, new LinearLayout.LayoutParams(0, 1, 1.0f));
+        final TextView lebar = new TextView(akt);
+        lebar.setText("\u2922");
+        lebar.setTextSize(16.0f);
+        lebar.setTextColor(0xFFC9A227);
+        lebar.setPadding(px(d, 10), px(d, 2), px(d, 10), px(d, 6));
+        kepala.addView(lebar);
+        TextView tutupX = new TextView(akt);
+        tutupX.setText("\u2715");
+        tutupX.setTextSize(15.0f);
+        tutupX.setTextColor(0xFF8FA3C0);
+        tutupX.setPadding(px(d, 8), px(d, 2), px(d, 2), px(d, 6));
+        kepala.addView(tutupX);
+        box.addView(kepala);
 
         final LinearLayout isi = new LinearLayout(akt);
         isi.setOrientation(LinearLayout.VERTICAL);
@@ -567,15 +837,16 @@ public final class JcAiSolver {
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         masuk.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+        masuk.setTextColor(0xFFE8EEF9);
         baris.addView(masuk);
 
         final TextView kirim = new TextView(akt);
         kirim.setText("Kirim");
         kirim.setTextSize(13.0f);
-        kirim.setTextColor(0xFF0B1220);
+        kirim.setTextColor(0xFF0B1730);
         GradientDrawable kbg = new GradientDrawable();
         kbg.setCornerRadius(px(d, 8));
-        kbg.setColor(0xFF93C5FD);
+        kbg.setColor(0xFFC9A227);
         kirim.setBackground(kbg);
         kirim.setPadding(px(d, 12), px(d, 9), px(d, 12), px(d, 9));
         baris.addView(kirim);
@@ -591,13 +862,45 @@ public final class JcAiSolver {
                     + "Jawaban bisa lebih dari satu (A-E).", false, d);
         }
 
-        chatDlg = new AlertDialog.Builder(akt)
-                .setTitle("Tanya AI")
-                .setView(box)
-                .setNegativeButton("Tutup", null)
-                .create();
-        chatDlg.show();
+        chatDlg = dlg;
+        dlg.setContentView(box);
+        dlg.show();
+        final Window win = dlg.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawable(new ColorDrawable(0x00000000));
+            final DisplayMetrics dm = akt.getResources().getDisplayMetrics();
+            win.setLayout((int) (dm.widthPixels * 0.94f), (int) (dm.heightPixels * 0.78f));
+            final boolean[] besar = {false};
+            lebar.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    besar[0] = !besar[0];
+                    if (besar[0]) {
+                        win.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                                WindowManager.LayoutParams.MATCH_PARENT);
+                        lebar.setText("\u2921");
+                    } else {
+                        win.setLayout((int) (dm.widthPixels * 0.94f),
+                                (int) (dm.heightPixels * 0.78f));
+                        lebar.setText("\u2922");
+                    }
+                }
+            });
+        }
+        tutupX.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        });
+        dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface i) {
+                if (chatDlg == dlg) {
+                    chatDlg = null;
+                }
+            }
+        });
         gulirKe(gulir);
+
+    
 
         kirim.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -619,7 +922,7 @@ public final class JcAiSolver {
                     public void run() {
                         String jawab;
                         try {
-                            jawab = panggilTeks(SISTEM_CHAT, gabungRiwayat(), 500);
+                            jawab = panggilTeks(SISTEM_CHAT, gabungRiwayat(), chatTok);
                         } catch (Throwable e) {
                             jawab = "Gagal: " + kecil(String.valueOf(e.getMessage()));
                         }
@@ -644,6 +947,145 @@ public final class JcAiSolver {
                 th.start();
             }
         });
+
+        if (awal != null && awal.length() > 0) {
+            masuk.setText(awal);
+            masuk.setSelection(masuk.getText().length());
+            if (auto) {
+                kirim.post(new Runnable() {
+                    public void run() {
+                        kirim.performClick();
+                    }
+                });
+            }
+        }
+    }
+
+    /** Code 13: copy the current soal 1:1 (question + A-E) and send it to the AI at once. */
+    public static void salinKeAi(Activity a, WebView w) {
+        if (a == null) {
+            return;
+        }
+        siap(a, w);
+        bacaSoal(new SoalCb() {
+            public void dapat(final String teks) {
+                if (teks == null) {
+                    atur("Soal tidak terbaca", MERAH);
+                    return;
+                }
+                salinPapan(teks);
+                UI.post(new Runnable() {
+                    public void run() {
+                        chatTok = 220;
+                        chat(teks, true);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Code 14: copy every soal found on the page and ask for all answers in one message. */
+    public static void salinSemua(Activity a, WebView w) {
+        if (a == null) {
+            return;
+        }
+        siap(a, w);
+        if (web == null) {
+            return;
+        }
+        web.evaluateJavascript(JS_SEMUA, new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                String teks = "";
+                try {
+                    Object o = new JSONTokener(v).nextValue();
+                    if (o instanceof String) {
+                        teks = new JSONObject((String) o).optString("t", "");
+                    }
+                } catch (Throwable t) {
+                    teks = "";
+                }
+                if (teks.trim().length() < 3) {
+                    atur("Soal tidak terbaca", MERAH);
+                    return;
+                }
+                final String papan = teks.trim();
+                salinPapan(papan);
+                final String prompt = "Ini semua soal di halaman ujian. Jawab semuanya: nomor lalu "
+                        + "huruf jawaban yang benar (A-E, boleh lebih dari satu), satu baris per "
+                        + "soal, tanpa penjelasan.\n\n" + papan;
+                UI.post(new Runnable() {
+                    public void run() {
+                        chatTok = 800;
+                        chat(prompt, true);
+                    }
+                });
+            }
+        });
+    }
+
+    private interface SoalCb {
+        void dapat(String teks);
+    }
+
+    private static void siap(Activity a, WebView w) {
+        if (akt == null) {
+            akt = a;
+        }
+        if (web == null) {
+            web = w;
+        }
+    }
+
+    private static void bacaSoal(final SoalCb cb) {
+        if (web == null) {
+            cb.dapat(rangkai(soal, opsi));
+            return;
+        }
+        web.evaluateJavascript(JS_SALIN, new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                String teks = "";
+                int n = 0;
+                try {
+                    Object o = new JSONTokener(v).nextValue();
+                    if (o instanceof String) {
+                        JSONObject j = new JSONObject((String) o);
+                        teks = j.optString("t", "");
+                        n = j.optInt("n", 0);
+                    }
+                } catch (Throwable t) {
+                    teks = "";
+                }
+                if (teks.trim().length() < 3) {
+                    teks = rangkai(soal, opsi);
+                    n = nomor;
+                }
+                cb.dapat(teks.trim().length() < 3 ? null
+                        : (n > 0 ? "Soal nomor " + n + "\n\n" + teks.trim() : teks.trim()));
+            }
+        });
+    }
+
+    private static void salinPapan(String teks) {
+        try {
+            ClipboardManager cm = (ClipboardManager) akt
+                    .getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("Soal", teks));
+            atur("Soal disalin", HIJAU);
+        } catch (Throwable t) {
+            atur("Gagal salin", MERAH);
+        }
+    }
+
+    /** Fallback when the DOM read fails: last parsed question and options. */
+    private static String rangkai(String q, String[] o) {
+        StringBuilder b = new StringBuilder(600);
+        if (q != null) {
+            b.append(q.trim());
+        }
+        for (int i = 0; i < o.length && i < 5; i++) {
+            b.append("\n\n").append((char) ('A' + i)).append(". ").append(o[i]);
+        }
+        return b.toString();
     }
 
     private static String gabungRiwayat() {
@@ -660,10 +1102,10 @@ public final class JcAiSolver {
         TextView t = new TextView(akt);
         t.setText(teks);
         t.setTextSize(13.0f);
-        t.setTextColor(aku ? 0xFF0B1220 : 0xFFE8EAED);
+        t.setTextColor(aku ? 0xFF0B1730 : 0xFFE8EEF9);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(px(d, 10));
-        bg.setColor(aku ? 0xFF93C5FD : 0xFF1B2230);
+        bg.setColor(aku ? 0xFFC9A227 : 0xFF16294A);
         t.setBackground(bg);
         t.setPadding(px(d, 10), px(d, 8), px(d, 10), px(d, 8));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -919,7 +1361,7 @@ public final class JcAiSolver {
 
     /** Two passes: answer, then audit the letter set. The audit wins when it returns anything. */
     private static String kirimAi(String prompt) throws Exception {
-        String a = panggil(SISTEM, prompt, 20);
+        String a = panggil(SISTEM, prompt, 12);
         if (a == null || a.length() == 0) {
             return a;
         }
@@ -928,7 +1370,7 @@ public final class JcAiSolver {
         }
         String b;
         try {
-            b = panggil(SISTEM_VERIF, prompt + "\nProposed answer: " + a, 20);
+            b = panggil(SISTEM_VERIF, prompt + "\nProposed answer: " + a, 12);
         } catch (Throwable t) {
             return a;
         }
@@ -1413,6 +1855,61 @@ public final class JcAiSolver {
                     + "q=out.join(' ').trim();"
                     + "return JSON.stringify({n:n,t:t,q:q,o:ops});"
                     + "}catch(e){return JSON.stringify({n:0,t:0,q:'',o:[],e:''+e});}})()";
+
+    /**
+     * The question block exactly as the page renders it: everything after the "Ukuran font soal"
+     * toolbar row, up to the answer/next row, newlines intact. Used by the Salin button so the
+     * clipboard copy is 1:1 with the screen (question + A-E options, nothing reformatted).
+     */
+    private static final String JS_SALIN =
+            "(function(){try{"
+                    + "var b=document.body?document.body.innerText:'';"
+                    + "var n=0;var i=b.indexOf('Soal nomor');"
+                    + "if(i<0)i=b.toLowerCase().indexOf('soal nomor');"
+                    + "if(i>=0){var s=b.substring(i+10,i+34);var d='';"
+                    + "for(var j=0;j<s.length;j++){var c=s.charAt(j);"
+                    + "if(c>='0'&&c<='9'){d+=c;}else if(d.length>0){break;}}"
+                    + "var p=parseInt(d,10);if(!isNaN(p))n=p;}"
+                    + "var src=i>=0?b.substring(i):b;"
+                    + "var f=src.indexOf('Ukuran font soal');"
+                    + "if(f>=0){var nl=src.indexOf('\\n',f);if(nl>=0)src=src.substring(nl+1);}"
+                    + "var lines=src.split('\\n');var out=[];"
+                    + "for(var k=0;k<lines.length;k++){"
+                    + "var t=lines[k].replace(/^[ \\t]+/,'').replace(/[ \\t]+$/,'');"
+                    + "if(!t)continue;var lo=t.toLowerCase();"
+                    + "if(lo.indexOf('ragu')===0||lo.indexOf('sebelumnya')===0"
+                    + "||lo.indexOf('selanjutnya')===0||lo.indexOf('jawaban anda')===0)break;"
+                    + "out.push(t);}"
+                    + "return JSON.stringify({n:n,t:out.join('\\n')});"
+                    + "}catch(e){return JSON.stringify({n:0,t:''});}})()";
+
+    /**
+     * All question blocks on the page. Walks every container whose text contains "Soal nomor"
+     * and keeps only the deepest ones, so a wrapper div is not counted twice. Line breaks are
+     * preserved and each line is trimmed; duplicates (same first 100 chars) are dropped.
+     */
+    private static final String JS_SEMUA =
+            "(function(){try{"
+                    + "var out=[];var seen={};"
+                    + "var all=[].slice.call(document.querySelectorAll('div,section,article,li,td'));"
+                    + "for(var i=0;i<all.length;i++){var e=all[i];"
+                    + "var tc=e.textContent||'';"
+                    + "if(tc.indexOf('Soal nomor')<0||tc.length>60000)continue;"
+                    + "var kids=e.children,dalam=false;"
+                    + "for(var j=0;j<kids.length;j++){"
+                    + "if((kids[j].textContent||'').indexOf('Soal nomor')>=0){dalam=true;break;}}"
+                    + "if(dalam)continue;"
+                    + "var t=e.innerText||tc;var ls=t.split('\\n');var keep=[];"
+                    + "for(var k=0;k<ls.length;k++){var s=ls[k].replace(/^[ \\t]+/,'')"
+                    + ".replace(/[ \\t]+$/,'');if(s)keep.push(s);}"
+                    + "var blok=keep.join('\\n');"
+                    + "if(blok.length<20)continue;"
+                    + "var key=blok.replace(/\\s+/g,' ').substring(0,100);"
+                    + "if(seen[key])continue;seen[key]=1;out.push(blok);}"
+                    + "if(!out.length){var b=document.body?document.body.innerText:'';"
+                    + "if(b.length>3)out.push(b.trim());}"
+                    + "return JSON.stringify({t:out.join('\\n\\n---\\n\\n')});"
+                    + "}catch(e){return JSON.stringify({t:''});}})()";
 
     private static String jsPilih(int idx) {
         return "(function(i){try{" + JS_VIS

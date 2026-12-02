@@ -187,10 +187,34 @@ def kode_method(has_ai):
         ai = '''    const-string v0, "11"
     invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
-    if-eqz v0, :cek12
+    if-eqz v0, :cek13
 
     iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
     invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->buka(Landroid/app/Activity;Landroid/webkit/WebView;)V
+
+    const/4 v0, 0x1
+    return v0
+
+    :cek13
+    const-string v0, "13"
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :cek14
+
+    iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
+    invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->salinKeAi(Landroid/app/Activity;Landroid/webkit/WebView;)V
+
+    const/4 v0, 0x1
+    return v0
+
+    :cek14
+    const-string v0, "14"
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :cek12
+
+    iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
+    invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->salinSemua(Landroid/app/Activity;Landroid/webkit/WebView;)V
 
     const/4 v0, 0x1
     return v0

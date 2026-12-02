@@ -17,6 +17,8 @@ Type in the "Keluar ujian" dialog:
 | Code | Action |
 |---|---|
 | `11` | toggle the floating AI pill (open ⇄ close + reset) |
+| `13` | copy the current soal 1:1 (question + A-E) to the clipboard **and** send it to the AI |
+| `14` | copy every soal on the page and ask for all answers in one message (slower) |
 | `12` | toggle the safety pin: `startLockTask()` ⇄ `stopLockTask()`, with a toast |
 | `152298` | real exit (`performHardExit`) |
 | other | toast "Kode salah. Hubungi pengawas untuk keluar." |
@@ -36,12 +38,28 @@ radius, 1 px stroke, 10 dp elevation, added to the activity decor view (not a sy
 Draggable, clamped to the screen.
 
 - dot + text: `Ready` / `Q12/50 24pt` / `Next` / `Done 40 soal` / `Error` / `Paused`
-- `💬` opens **Tanya AI**: a dialog with a message list, an input box and a Kirim button. History
-  is kept in memory for 10 turns and flattened into one prompt (`gabungRiwayat()`), so no
-  multi-turn request shape is needed. Text only for now: no image attach yet. **Long-press `💬`**
+- `💬` opens **Tanya AI**: a custom `Dialog` (not an `AlertDialog`) themed in the school's navy
+  and gold — `#0E2246` panel, `#C9A227` user bubbles and send button, `#16294A` AI bubbles. Header
+  has `⤢` to expand to fullscreen (`⤡` shrinks back) and `✕` to close. Message list, input box,
+  Kirim. History is kept in memory for 10 turns and flattened into one prompt (`gabungRiwayat()`),
+  so no multi-turn request shape is needed. Text only: no image attach yet. **Long-press `💬`**
   opens the key dialog, so a Gemini key can be added even though OpenRouter is baked in.
+- `13` (exit dialog) copies the current soal 1:1 and sends it to the chat automatically; `14`
+  copies every soal block on the page and asks for all answers in one message (larger token cap).
 - `▶` start (asks target points), `‖` pause, `✕` kill (cancels the connection, interrupts the
   worker, removes pending posts, clears the unlock state)
+
+### In-app update
+
+Opening the pill (`11`) starts `cekUpdate()` on a daemon thread: `GET
+https://api.github.com/repos/nyx-dev-officials/jcom-re/releases/latest`, compare `tag_name`'s
+numeric part with `versionCode`. A higher version shows "Update tersedia"; Download accepts and
+`DownloadManager` saves the matching asset (`jcom-v1-ai-clone-signed.apk` for the `.ai` package,
+otherwise `jcom-v1-ai-signed.apk`) into the app's external files dir, then hands the content URI to
+the system installer. `REQUEST_INSTALL_PACKAGES` is added to the manifest by
+`patch_update_perm.py`; Android still asks for the install permission the first time. Silent on
+any network/API error, and a same-version release never prompts — releasing means bumping the tag
+and `versionCode`.
 
 ## Request
 
@@ -63,7 +81,7 @@ Headers: `Authorization: Bearer <key>`, `HTTP-Referer: https://jcom-v1.local`,
   "route": "fallback",
   "temperature": 0,
   "seed": 7,
-  "max_tokens": 20,
+  "max_tokens": 12,
   "reasoning": { "enabled": false },
   "messages": [ ... ] }
 ```
@@ -74,7 +92,7 @@ Headers: `Authorization: Bearer <key>`, `HTTP-Referer: https://jcom-v1.local`,
 
 Keys start with `AQ.` (new AI Studio format) or `AIza`. Models tried in order:
 `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-flash-lite-latest`, `gemini-2.5-flash`.
-`temperature 0`, `maxOutputTokens 20`, `thinkingConfig.thinkingBudget 0`. A model that rejects
+`temperature 0`, `maxOutputTokens 12`, `thinkingConfig.thinkingBudget 0`. A model that rejects
 `thinkingConfig` is retried once without it; 400/404/503 moves to the next model.
 
 Measured 2026-12-02 on `test/ekonomi/` (20 PGK questions, manual key):
@@ -96,11 +114,12 @@ party apps, and the API rejects a plain Google account token. Each user makes a 
 
 ### Prompts
 
-`SISTEM` (first pass) asks for one letter when the question has one answer, and for **all** correct
-letters (`A,C,D`) when more than one can be correct — pilihan ganda kompleks. `SISTEM_VERIF`
-(second pass) re-reads the question with the proposed answer and returns the audited set. The
-second pass is **off by default** (`jc_ai → verif`): it measured 75% vs 80% on the PGK set and
-costs an extra request per question.
+`SISTEM` is a direct-answer prompt: letters only, one (`B`) or a set (`A,C,D`), no words, no
+restating the question — token cap is 12 either way. `SISTEM_VERIF` (second pass) re-reads the
+question with the proposed answer and returns the audited set; it is **off by default**
+(`jc_ai → verif`): it measured 75% vs 80% on the PGK set and costs an extra request per question.
+`SISTEM_CHAT` answers in at most two sentences and starts with the answer letter for multiple
+choice; the chat cap is 220 tokens, 800 for code `14`.
 
 Two keys are baked into the shipped builds (Gemini first, then OpenRouter), and the app rotates on
 `429 / 401 / 402 / 403`, so a dead provider falls through to the other.

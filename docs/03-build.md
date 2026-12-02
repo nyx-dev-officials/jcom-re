@@ -59,7 +59,8 @@ directory. Two modules use this:
 
 - `JcPrivacy` — source `build/jc-classes/JcPrivacy.java`
 - `JcAiSolver` — source `build/jc-ai/JcAiSolver.java`, plus `inject_key.py` (bakes
-  `openrouter.key` into the compiled dex) and `inject_dex.py` (inserts the dex into the APK)
+  `openrouter.key` into the compiled dex), `inject_dex.py` (inserts the dex into the APK), and
+  `patch_update_perm.py` (adds `REQUEST_INSTALL_PACKAGES` for the in-app updater)
 
 Compile and dex:
 

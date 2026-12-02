@@ -60,7 +60,8 @@ test tools. It is not official software. It contains:
   https://aistudio.google.com/apikey.
 - the **keystore** `build/jcom-rebuild.keystore` and its password `jcomre2026` (public by design,
   for repro).
-- the exit/activation codes `152298` (exit / activation) and `11`–`16` (v2 actions).
+- the exit/activation codes `152298` (exit / activation), `11`–`14` (v1-ai: pill, pin toggle,
+  copy+ask one soal, copy+ask all soal).
 
 ## Current state (2026-12-02)
 
@@ -72,7 +73,9 @@ test tools. It is not official software. It contains:
   pass scored 75% and is off by default. OpenRouter free models were still
   `429 free-models-per-day`, so that path is a fallback only.
 - The AI builds now answer multi-answer (PGK) questions, have a chat panel (`💬`, long-press for
-  the key dialog), and pick provider by key prefix: `AQ.`/`AIza…` Gemini, `sk-or-…` OpenRouter.
+  the key dialog) themed navy/gold with an expand toggle, and pick provider by key prefix:
+  `AQ.`/`AIza…` Gemini, `sk-or-…` OpenRouter. Codes `13`/`14` copy the soal 1:1 and ask the AI
+  (one / all). The pill's `11` also checks GitHub for a newer release and offers to install it.
   None of that has been run on a phone.
 - `test/ekonomi/` holds the 20-question PGK set used to measure accuracy (`probe_gemini.py`,
   `probe_ekonomi.py`, `ekonomi.html`).
