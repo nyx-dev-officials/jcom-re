@@ -9,7 +9,7 @@ harness. Unofficial; see the disclaimer in the README.
 |---|---|---|
 | `jcom-original.apk` | `com.jcomdroid_universal.jh` | Untouched Play-signed original. **Do not install over a rebuild.** |
 | `jcom-v1-locked-signed.apk` | `com.jcomdroid_universal.jh` | 1:1 rebuild + activation `152298` + exit dialog (`152298` / `12`) |
-| `jcom-v1-ai-signed.apk` | `com.jcomdroid_universal.jh` | v1 + exit dialog (`152298` / `11`) + AI solver |
+| `jcom-v1-ai-signed.apk` | `com.jcomdroid_universal.jh` | v1 + exit dialog (`152298` / `11` / `12`) + AI solver + chat |
 | `jcom-v1-ai-clone-signed.apk` | `com.jcomdroid_universal.jh.ai` | Same as v1-ai but installs **beside** v1; no activation dialog, identical launcher label |
 
 All rebuilds share signing cert SHA-256
@@ -17,10 +17,13 @@ All rebuilds share signing cert SHA-256
 
 ## What's in this release
 
-- AI solver (`classes5.dex`): reads the CBT DOM, asks OpenRouter, clicks the answer, clicks next.
-  Temperature 0, `seed 7`, `max_tokens 8`, reasoning disabled; three NVIDIA free models with
-  fallback. ~0.4–1.2 s per question.
-- Exit dialog codes: `152298` leave, `11` toggle the AI pill, `12` toggle screen pinning
+- AI solver (`classes5.dex`): reads the CBT DOM, asks OpenRouter or Gemini, clicks **every**
+  correct option (pilihan ganda kompleks), clicks next, then runs a second audit pass on the
+  letter set. Temperature 0, reasoning disabled. ~0.4–1.2 s per pass per question.
+- Chat panel: `💬` on the pill opens "Tanya AI" — ask about the material or paste a question.
+- Two providers, picked by key prefix: `sk-or-…` OpenRouter, `AIza…` Gemini free tier (own Google
+  account, no card). The AI builds ship with a key baked in, so nothing has to be typed.
+- Exit dialog codes: `152298` leave, `11` open the AI pill, `12` toggle screen pinning
   (safety on/off). `v1` has `152298` + `12` only.
 - Offline harness `test/fake-ujian/` — mechanics test (selectors, clicking, next, target stop)
   and a live accuracy probe (`ai_probe.py`).

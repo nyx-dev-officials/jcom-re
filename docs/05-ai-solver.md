@@ -29,24 +29,30 @@ the app is pinned until `12` is typed again. The dialog listener is `JcKode.smal
 
 `BrowserApp.onDestroy` calls `JcAiSolver.lepas()` so the pill never survives the exam.
 
-## The pill
+## The pill and the chat
 
-A 190×44 dp `LinearLayout` built in code (no layout XML, no new resource ids): dark fill, 22 dp
+A 224×44 dp `LinearLayout` built in code (no layout XML, no new resource ids): dark fill, 22 dp
 radius, 1 px stroke, 10 dp elevation, added to the activity decor view (not a system overlay).
 Draggable, clamped to the screen.
 
 - dot + text: `Ready` / `Q12/50 24pt` / `Next` / `Done 40 soal` / `Error` / `Paused`
+- `💬` opens **Tanya AI**: a dialog with a message list, an input box and a Kirim button. History
+  is kept in memory for 10 turns and flattened into one prompt (`gabungRiwayat()`), so no
+  multi-turn request shape is needed. Text only for now: no image attach yet.
 - `▶` start (asks target points), `‖` pause, `✕` kill (cancels the connection, interrupts the
   worker, removes pending posts, clears the unlock state)
 
 ## Request
 
-`POST https://openrouter.ai/api/v1/chat/completions`, `HttpURLConnection` + `org.json`.
+Two providers, chosen per key by prefix — `AIza…` is Gemini, `sk-or-…` is OpenRouter. Both talk
+`HttpURLConnection` + `org.json`; no SDK, no play-services.
+
+### OpenRouter
+
+`POST https://openrouter.ai/api/v1/chat/completions`
 
 Headers: `Authorization: Bearer <key>`, `HTTP-Referer: https://jcom-v1.local`,
 `X-Title: JCOM v1`, `Content-Type: application/json`.
-
-Body:
 
 ```json
 { "models": ["nvidia/nemotron-3.5-super-vl:free",
@@ -56,22 +62,41 @@ Body:
   "route": "fallback",
   "temperature": 0,
   "seed": 7,
-  "max_tokens": 8,
+  "max_tokens": 20,
   "reasoning": { "enabled": false },
   "messages": [ ... ] }
 ```
 
-System prompt: *"You are an Indonesian exam solver. Reply ONLY with a single uppercase letter:
-A, B, C, D, or E. No punctuation, no explanation."*
+### Gemini (free tier, own Google account)
+
+`POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent?key=<key>`
+
+Models tried in order: `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`.
+`temperature 0`, `maxOutputTokens 20`, `thinkingConfig.thinkingBudget 0`. A model that rejects
+`thinkingConfig` (2.0 Flash) is retried once without it; anything else moves to the next model.
+
+There is **no** "sign in with Gmail" path: Google does not expose consumer Gemini quota to third
+party apps, and the API rejects a plain Google account token. Each user makes a free key at
+`aistudio.google.com` (no card) and pastes it into the key dialog.
+
+### Prompts
+
+`SISTEM` (first pass) asks for one letter when the question has one answer, and for **all** correct
+letters (`A,C,D`) when more than one can be correct — pilihan ganda kompleks. `SISTEM_VERIF`
+(second pass) re-reads the question with the proposed answer and returns the audited set. The
+second pass is on by default (`jc_ai → verif`) and costs one extra request per question.
 
 Key rotation: prefs `jc_ai → keys` (comma separated) override the built-in `KUNCI` array.
 `429 / 401 / 402 / 403` or an unparseable reply advances to the next key.
 
 `KUNCI` in the public source is a placeholder (`sk-or-v1-ISI_KEY_OPENROUTER_KAMU`) because GitHub
-push protection rejects live keys. If no usable key exists, the solver calls `mintaKunci()` and
-prompts for one at runtime. The pre-built APKs in `build/` embed the original key.
+push protection rejects live keys. The real key lives in the git-ignored
+`build/jc-ai/openrouter.key` and `inject_key.py` swaps it into a generated copy of the source just
+before `javac`. Without that file the placeholder is filtered out by `kunci()` and the solver
+calls `mintaKunci()` instead — the shipped APKs have the key baked in.
 
-Reply parsing: first standalone `A`–`E` in `choices[0].message.content`.
+Reply parsing: every standalone `A`–`E` in the reply, de-duplicated and sorted (`semuaHuruf`). A
+bare run like `ACD` is accepted as a fallback when no standalone letter is found.
 
 ### Why `reasoning: {enabled:false}`
 
@@ -88,8 +113,8 @@ longer exist and must not be put back.
 
 ```
 read DOM (question, 5 options, number, total)
-  → OpenRouter on a worker thread
-  → click the matching option (label/row once, then set checked + input/change)
+  → provider on a worker thread (answer pass, then audit pass)
+  → click every returned option in turn (label/row once, then set checked + input/change)
   → 400–650 ms
   → click Next (text match selanjutnya/berikutnya/lanjut/next, else the blue button in the
     same row as RAGU-RAGU, right of it)
@@ -119,7 +144,11 @@ If a different CBT theme is used, the two places to adjust are `JS_BACA` (option
 
 ## Honest limits
 
-- Free-tier quota is shared per account; hitting the daily cap makes the pill show `Error`.
-- Accuracy on the 20 HOTS questions is unmeasured while the quota is exhausted. Expect it to be
-  lower than the 7/10 on mixed questions.
-- The solver reads text; an image-only question cannot be answered.
+- Free-tier quota is shared per account. OpenRouter with 0 credits caps free models at a few dozen
+  calls per day; the pill shows `Error` when it runs out. Gemini free tier is roughly 250
+  requests/day per key — the audit pass doubles requests, so plan ~100 questions/day.
+- Accuracy on the 20-question ekonomi PGK set (`test/ekonomi/`) is **unmeasured**: the OpenRouter
+  key was still `429 free-models-per-day` when the multi-answer build was made.
+- The chat and the Gemini path are compiled and dex-verified, but **not run on a device**.
+- The solver reads text only; an image-only question cannot be answered. Image input is not
+  implemented, and `13` (screenshot) is not in the build.

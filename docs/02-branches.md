@@ -9,7 +9,7 @@ Only the original is Play-signed, so installing over it requires uninstalling fi
 |---|---|---|
 | `jcom-original.apk` | Play Store | untouched reference, for diffing |
 | `jcom-v1-locked-signed.apk` | `base2v1` | 1:1 rebuild + activation code + exit dialog (`152298` / `12`) |
-| `jcom-v1-ai-signed.apk` | `base2` | v1 + "Keluar ujian" dialog + AI solver (`classes5.dex`) |
+| `jcom-v1-ai-signed.apk` | `base2` | v1 + "Keluar ujian" dialog + AI solver (`classes5.dex`): chat, multi-answer auto-solve |
 | `jcom-v1-ai-clone-signed.apk` | `base2clone` | v1-ai under app ID `…jh.ai`, installs beside v1 |
 
 ## v1 — activation gate
@@ -41,7 +41,8 @@ guard are absent from the dex (verified in `docs/06-verification.md`).
 Built on `base2`. Two changes:
 
 1. `BrowserApp` gets a "Keluar ujian" dialog (password box, Batal/Keluar, not cancelable).
-   `152298` = real exit, `11` = toggle the floating AI pill, anything else = error toast.
+   `152298` = real exit, `11` = open the AI pill (chat + auto-solve), `12` = toggle screen pinning,
+anything else = error toast.
 2. A new `classes5.dex` with `JcAiSolver` (source in `build/jc-ai/JcAiSolver.java`).
 
 See `05-ai-solver.md` for the request shape, selectors and tuning history.

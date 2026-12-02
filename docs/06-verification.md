@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,633,155 | `d67c3caf41a8503bb065252e5454b062` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,633,155 | `1afd5f2e1c3c8e4ac80310911d977eeb` |
+| `build/jcom-v1-ai-signed.apk` | 32,641,347 | `3dc5ab5d9bcc023b18ae8043259eee6e` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,641,347 | `2fa2295a73b481f897c52e6639a537bf` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -28,6 +28,10 @@ All rebuilds are signed with cert SHA-256
 | Rebuilds are signed | `apksigner verify --print-certs` | v2+v3, cert SHA-256 above |
 | Original is Play-signed / PairIP | manifest + `apksigner` | different cert, `com.pairip.application.Application` |
 | v1-ai carries `JcAiSolver` | dex scan of `classes5.dex` | 12 nested classes, model strings present |
+| multi-answer support | dex scan | `SISTEM_VERIF`, `Proposed answer`, `semuaHuruf` present |
+| Gemini provider compiled in | dex scan | `generativelanguage.googleapis.com`, `thinkingBudget`, `gemini-2.5-flash` present |
+| chat panel compiled in | dex scan | `Tanya AI`, `Mengetik`, `Kirim` string constants present |
+| key baked into v1-ai/clone | dex scan | live `sk-or-v1-…` present in `classes5.dex` (source keeps the placeholder) |
 | `12` toggle present | dex scan of `classes3.dex` | `JcKode` + `startLockTask` present in v1, v1-ai, clone |
 | v1-ai and clone keep the AI pill | dex scan | `JcAiSolver;->buka` reachable from `BrowserApp.kode` |
 | `solver.js` matches the Java | `extract_js.py` regeneration | byte-identical |

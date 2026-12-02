@@ -20,6 +20,7 @@ import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -49,11 +50,29 @@ public final class JcAiSolver {
     private static final String PREF_KEYS = "keys";
     private static final String PREF_POIN = "poin";
     private static final String PREF_TARGET = "target";
+    private static final String PREF_VERIF = "verif";
 
     private static final String ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+    private static final String GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/";
     private static final String REFERER = "https://jcom-v1.local";
     private static final String TITLE = "JCOM v1";
-    private static final String SISTEM = "You are an Indonesian exam solver. Reply ONLY with a single uppercase letter: A, B, C, D, or E. No punctuation, no explanation.";
+
+    /**
+     * Handles both question shapes. Pilihan ganda kompleks (PGK) has more than one correct
+     * option; those must all be answered, so the model returns a letter set, not one letter.
+     */
+    private static final String SISTEM = "You are an Indonesian exam solver for SMA. Read the "
+            + "question and options carefully. If the question asks for one answer, reply with "
+            + "exactly ONE uppercase letter (A-E). If it asks which statements are correct and "
+            + "more than one can be, reply with ALL correct letters, comma separated, ascending, "
+            + "for example A,C,D. Never explain, never add words.";
+
+    /** Second pass: re-read the question and audit the proposed answer. */
+    private static final String SISTEM_VERIF = "You are a meticulous Indonesian exam checker. "
+            + "Read the question, the options and a proposed answer. Check every proposed letter "
+            + "against the question and add any correct option that was missed, remove any that "
+            + "are wrong. Reply ONLY with the final correct letters, comma separated, ascending, "
+            + "for example A,C,D. If exactly one option is correct, reply with one letter.";
 
     /**
      * Free-tier models that still answer a single letter fast. Probed 2026-12-02 with
@@ -65,6 +84,13 @@ public final class JcAiSolver {
             "nvidia/nemotron-3.5-super-vl:free",
             "nvidia/nemotron-3-ultra-550b-a55b:free",
             "nvidia/nemotron-3.5-lightning:free"
+    };
+
+    /** Gemini free tier, tried in order. 2.5 Flash is the strongest at formal Indonesian. */
+    private static final String[] GMODEL = {
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash"
     };
 
     /**
@@ -176,12 +202,19 @@ public final class JcAiSolver {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
         root.addView(tvStatus);
 
+        TextView chatBtn = new TextView(a);
+        chatBtn.setText("\uD83D\uDCAC");
+        chatBtn.setTextSize(12.0f);
+        chatBtn.setGravity(Gravity.CENTER);
+        chatBtn.setLayoutParams(new LinearLayout.LayoutParams(px(d, 32), px(d, 34)));
+        root.addView(chatBtn);
+
         tvPlay = new TextView(a);
         tvPlay.setText("\u25B6");
         tvPlay.setTextColor(0xFFF8FAFC);
         tvPlay.setTextSize(13.0f);
         tvPlay.setGravity(Gravity.CENTER);
-        tvPlay.setLayoutParams(new LinearLayout.LayoutParams(px(d, 34), px(d, 34)));
+        tvPlay.setLayoutParams(new LinearLayout.LayoutParams(px(d, 30), px(d, 34)));
         root.addView(tvPlay);
 
         TextView kill = new TextView(a);
@@ -192,8 +225,14 @@ public final class JcAiSolver {
         kill.setLayoutParams(new LinearLayout.LayoutParams(px(d, 32), px(d, 32)));
         root.addView(kill);
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(d, 190), px(d, 44));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(d, 224), px(d, 44));
         root.setLayoutParams(lp);
+
+        chatBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                chat();
+            }
+        });
 
         tvPlay.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -376,10 +415,12 @@ public final class JcAiSolver {
 
     private static void mintaKunci() {
         final EditText e = new EditText(akt);
-        e.setHint("sk-or-v1-... (pisah koma untuk banyak kunci)");
+        e.setHint("AIza... (Gemini) atau sk-or-v1-... (OpenRouter), pisah koma");
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         new AlertDialog.Builder(akt)
-                .setTitle("OpenRouter API key")
+                .setTitle("API key")
+                .setMessage("Gemini: bikin gratis di aistudio.google.com (tanpa kartu). "
+                        + "OpenRouter: openrouter.ai/keys.")
                 .setView(e)
                 .setCancelable(true)
                 .setPositiveButton("Simpan", new DialogInterface.OnClickListener() {
@@ -465,6 +506,165 @@ public final class JcAiSolver {
                 })
                 .setNegativeButton("Batal", null)
                 .show();
+    }
+
+    // ----------------------------------------------------------------- chat
+
+    private static final String SISTEM_CHAT = "Kamu asisten belajar untuk siswa SMA di Indonesia. "
+            + "Jawab dalam bahasa Indonesia yang ringkas dan jelas, boleh menjelaskan langkah. "
+            + "Kalau yang dikirim adalah soal pilihan ganda, sebutkan jawaban yang benar dan "
+            + "alasannya singkat.";
+
+    /** Last few turns, "Siswa: ..." / "AI: ...". Kept in memory only. */
+    private static final List<String> RIWAYAT = new ArrayList<String>();
+    private static AlertDialog chatDlg;
+    private static boolean nunggu;
+
+    private static void chat() {
+        if (akt == null) {
+            return;
+        }
+        float d = akt.getResources().getDisplayMetrics().density;
+
+        LinearLayout box = new LinearLayout(akt);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(d, 12), px(d, 8), px(d, 12), px(d, 8));
+
+        final LinearLayout isi = new LinearLayout(akt);
+        isi.setOrientation(LinearLayout.VERTICAL);
+        final ScrollView gulir = new ScrollView(akt);
+        gulir.addView(isi);
+        gulir.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
+        box.addView(gulir);
+
+        LinearLayout baris = new LinearLayout(akt);
+        baris.setOrientation(LinearLayout.HORIZONTAL);
+        baris.setGravity(Gravity.CENTER_VERTICAL);
+
+        final EditText masuk = new EditText(akt);
+        masuk.setHint("Tanya apa saja, atau tempel soal di sini");
+        masuk.setTextSize(13.0f);
+        masuk.setMaxLines(4);
+        masuk.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        masuk.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+        baris.addView(masuk);
+
+        final TextView kirim = new TextView(akt);
+        kirim.setText("Kirim");
+        kirim.setTextSize(13.0f);
+        kirim.setTextColor(0xFF0B1220);
+        GradientDrawable kbg = new GradientDrawable();
+        kbg.setCornerRadius(px(d, 8));
+        kbg.setColor(0xFF93C5FD);
+        kirim.setBackground(kbg);
+        kirim.setPadding(px(d, 12), px(d, 9), px(d, 12), px(d, 9));
+        baris.addView(kirim);
+        box.addView(baris);
+
+        for (int i = 0; i < RIWAYAT.size(); i++) {
+            String t = RIWAYAT.get(i);
+            boolean aku = t.startsWith("Siswa:");
+            gelembung(isi, t.substring(t.indexOf(':') + 1).trim(), aku, d);
+        }
+        if (RIWAYAT.isEmpty()) {
+            gelembung(isi, "Tanya materi, atau tempel soal pilihan ganda. "
+                    + "Jawaban bisa lebih dari satu (A-E).", false, d);
+        }
+
+        chatDlg = new AlertDialog.Builder(akt)
+                .setTitle("Tanya AI")
+                .setView(box)
+                .setNegativeButton("Tutup", null)
+                .create();
+        chatDlg.show();
+        gulirKe(gulir);
+
+        kirim.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                final String t = masuk.getText().toString().trim();
+                if (t.length() == 0 || nunggu) {
+                    return;
+                }
+                masuk.setText("");
+                gelembung(isi, t, true, akt.getResources().getDisplayMetrics().density);
+                RIWAYAT.add("Siswa: " + t);
+                gulirKe(gulir);
+                nunggu = true;
+                kirim.setText("...");
+                final TextView tunggu = gelembung(isi, "Mengetik…", false,
+                        akt.getResources().getDisplayMetrics().density);
+                gulirKe(gulir);
+
+                Thread th = new Thread(new Runnable() {
+                    public void run() {
+                        String jawab;
+                        try {
+                            jawab = panggilTeks(SISTEM_CHAT, gabungRiwayat(), 500);
+                        } catch (Throwable e) {
+                            jawab = "Gagal: " + kecil(String.valueOf(e.getMessage()));
+                        }
+                        final String j = (jawab == null || jawab.trim().length() == 0)
+                                ? "Tidak ada jawaban." : jawab.trim();
+                        UI.post(new Runnable() {
+                            public void run() {
+                                nunggu = false;
+                                kirim.setText("Kirim");
+                                tunggu.setText(j);
+                                RIWAYAT.add("AI: " + j);
+                                while (RIWAYAT.size() > 10) {
+                                    RIWAYAT.remove(0);
+                                }
+                                if (chatDlg != null && chatDlg.isShowing()) {
+                                    gulirKe(gulir);
+                                }
+                            }
+                        });
+                    }
+                });
+                th.start();
+            }
+        });
+    }
+
+    private static String gabungRiwayat() {
+        StringBuilder b = new StringBuilder(1200);
+        int dari = Math.max(0, RIWAYAT.size() - 8);
+        for (int i = dari; i < RIWAYAT.size(); i++) {
+            b.append(RIWAYAT.get(i)).append('\n');
+        }
+        b.append("AI:");
+        return b.toString();
+    }
+
+    private static TextView gelembung(LinearLayout isi, String teks, boolean aku, float d) {
+        TextView t = new TextView(akt);
+        t.setText(teks);
+        t.setTextSize(13.0f);
+        t.setTextColor(aku ? 0xFF0B1220 : 0xFFE8EAED);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(px(d, 10));
+        bg.setColor(aku ? 0xFF93C5FD : 0xFF1B2230);
+        t.setBackground(bg);
+        t.setPadding(px(d, 10), px(d, 8), px(d, 10), px(d, 8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(d, 6);
+        lp.gravity = aku ? Gravity.END : Gravity.START;
+        t.setLayoutParams(lp);
+        isi.addView(t);
+        return t;
+    }
+
+    private static void gulirKe(final ScrollView s) {
+        s.post(new Runnable() {
+            public void run() {
+                s.fullScroll(View.FOCUS_DOWN);
+            }
+        });
     }
 
     // ---------------------------------------------------------------- loop
@@ -575,9 +775,8 @@ public final class JcAiSolver {
         pekerja.start();
     }
 
-    private static void pilih(String huruf, int g) {
-        int idx = "ABCDE".indexOf(huruf.charAt(0));
-        if (idx < 0 || idx >= opsi.length) {
+    private static void pilih(String set, int g) {
+        if (set == null || set.length() == 0) {
             henti("Error", MERAH);
             return;
         }
@@ -585,9 +784,21 @@ public final class JcAiSolver {
             henti("Error", MERAH);
             return;
         }
-        web.evaluateJavascript(jsPilih(idx), null);
+        StringBuilder ok = new StringBuilder(5);
+        for (int i = 0; i < set.length(); i++) {
+            int idx = "ABCDE".indexOf(set.charAt(i));
+            if (idx < 0 || idx >= opsi.length) {
+                continue;
+            }
+            web.evaluateJavascript(jsPilih(idx), null);
+            ok.append(set.charAt(i));
+        }
+        if (ok.length() == 0) {
+            henti("Error", MERAH);
+            return;
+        }
         dijawab++;
-        atur(posisi() + " " + huruf, HIJAU);
+        atur(posisi() + " " + ok, HIJAU);
         final int tunda = 400 + ACAK.nextInt(250);
         UI.postDelayed(new Runnable() {
             public void run() {
@@ -690,18 +901,51 @@ public final class JcAiSolver {
         }
     }
 
+    /** Two passes: answer, then audit the letter set. The audit wins when it returns anything. */
     private static String kirimAi(String prompt) throws Exception {
+        String a = panggil(SISTEM, prompt, 20);
+        if (a == null || a.length() == 0) {
+            return a;
+        }
+        if (!verifikasi()) {
+            return a;
+        }
+        String b;
+        try {
+            b = panggil(SISTEM_VERIF, prompt + "\nProposed answer: " + a, 20);
+        } catch (Throwable t) {
+            return a;
+        }
+        if (b == null || b.length() == 0) {
+            return a;
+        }
+        return b;
+    }
+
+    private static boolean verifikasi() {
+        try {
+            if (akt != null) {
+                return akt.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                        .getBoolean(PREF_VERIF, true);
+            }
+        } catch (Throwable t) {
+            // ignore
+        }
+        return true;
+    }
+
+    /** Raw text from the first working key/model; provider picked by key prefix. */
+    private static String panggilTeks(String sistem, String prompt, int maxTok) throws Exception {
         List<String> kk = kunci();
         if (kk.isEmpty()) {
-            return null;
+            throw new Exception("no key");
         }
-        String badan = badan(prompt);
         int mulai = idxKunci % kk.size();
         Exception terakhir = null;
         for (int i = 0; i < kk.size(); i++) {
             int ki = (mulai + i) % kk.size();
             try {
-                String h = sekali(kk.get(ki), badan);
+                String h = sekali(kk.get(ki), sistem, prompt, maxTok);
                 idxKunci = ki;
                 return h;
             } catch (Pindah p) {
@@ -714,19 +958,78 @@ public final class JcAiSolver {
         return null;
     }
 
-    private static String sekali(String key, String badan) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+    private static String panggil(String sistem, String prompt, int maxTok) throws Exception {
+        String h = semuaHuruf(panggilTeks(sistem, prompt, maxTok));
+        if (h == null || h.length() == 0) {
+            throw new Pindah("no letter");
+        }
+        return h;
+    }
+
+    private static String sekali(String key, String sistem, String prompt, int maxTok)
+            throws Exception {
+        if (key.startsWith("AIza")) {
+            return sekaliGemini(key, sistem, prompt, maxTok);
+        }
+        return sekaliOpenRouter(key, sistem, prompt, maxTok);
+    }
+
+    private static String sekaliOpenRouter(String key, String sistem, String prompt, int maxTok)
+            throws Exception {
+        String txt = post(ENDPOINT, badanOpenRouter(sistem, prompt, maxTok), new String[] {
+                "Authorization", "Bearer " + key,
+                "HTTP-Referer", REFERER,
+                "X-Title", TITLE
+        });
+        return hurufOpenRouter(txt);
+    }
+
+    private static String sekaliGemini(String key, String sistem, String prompt, int maxTok)
+            throws Exception {
+        Exception terakhir = null;
+        for (int i = 0; i < GMODEL.length; i++) {
+            try {
+                return satuGemini(key, GMODEL[i], sistem, prompt, maxTok);
+            } catch (Pindah p) {
+                terakhir = p;
+            }
+        }
+        if (terakhir != null) {
+            throw terakhir;
+        }
+        return null;
+    }
+
+    private static String satuGemini(String key, String model, String sistem, String prompt,
+            int maxTok) throws Exception {
+        String url = GEMINI + model + ":generateContent?key=" + key;
+        String txt;
+        try {
+            txt = post(url, badanGemini(sistem, prompt, maxTok, true), new String[0]);
+        } catch (Exception e) {
+            // 2.0 Flash rejects thinkingConfig; retry the same model without it.
+            if (String.valueOf(e.getMessage()).indexOf("HTTP 400") < 0) {
+                throw new Pindah(e.getMessage());
+            }
+            txt = post(url, badanGemini(sistem, prompt, maxTok, false), new String[0]);
+        }
+        return teksGemini(txt);
+    }
+
+    /** One POST, connection kept in `koneksi` so tutup() can abort it. */
+    private static String post(String url, String badan, String[] header) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         koneksi = c;
         try {
             c.setRequestMethod("POST");
             c.setConnectTimeout(12000);
-            c.setReadTimeout(22000);
+            c.setReadTimeout(25000);
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Accept", "application/json");
-            c.setRequestProperty("Authorization", "Bearer " + key);
-            c.setRequestProperty("HTTP-Referer", REFERER);
-            c.setRequestProperty("X-Title", TITLE);
+            for (int i = 0; i + 1 < header.length; i += 2) {
+                c.setRequestProperty(header[i], header[i + 1]);
+            }
 
             byte[] b = badan.getBytes("UTF-8");
             c.setFixedLengthStreamingMode(b.length);
@@ -740,17 +1043,11 @@ public final class JcAiSolver {
                 drain(c);
                 throw new Pindah("HTTP " + code);
             }
-            String txt;
             if (code >= 400) {
-                txt = baca(c.getErrorStream());
-                throw new Exception("HTTP " + code + " " + kecil(txt));
+                String e = baca(c.getErrorStream());
+                throw new Exception("HTTP " + code + " " + kecil(e));
             }
-            txt = baca(c.getInputStream());
-            String h = huruf(txt);
-            if (h == null) {
-                throw new Pindah("no letter");
-            }
-            return h;
+            return baca(c.getInputStream());
         } finally {
             koneksi = null;
             try {
@@ -761,7 +1058,8 @@ public final class JcAiSolver {
         }
     }
 
-    private static String badan(String prompt) throws Exception {
+    private static String badanOpenRouter(String sistem, String prompt, int maxTok)
+            throws Exception {
         JSONObject o = new JSONObject();
         JSONArray ms = new JSONArray();
         for (int i = 0; i < MODEL.length; i++) {
@@ -772,30 +1070,81 @@ public final class JcAiSolver {
         o.put("route", "fallback");
         o.put("temperature", 0);
         o.put("seed", 7);
-        o.put("max_tokens", 8);
+        o.put("max_tokens", maxTok);
         // Free models are reasoning models by default: their thinking eats the token budget and
-        // content comes back empty with finish_reason=length. Disabling it gives a direct letter.
+        // content comes back empty with finish_reason=length. Disabling it gives a direct answer.
         o.put("reasoning", new JSONObject().put("enabled", false));
 
         JSONArray msg = new JSONArray();
-        msg.put(new JSONObject().put("role", "system").put("content", SISTEM));
+        msg.put(new JSONObject().put("role", "system").put("content", sistem));
         msg.put(new JSONObject().put("role", "user").put("content", prompt));
         o.put("messages", msg);
         return o.toString();
     }
 
-    private static String huruf(String txt) throws Exception {
+    private static String badanGemini(String sistem, String prompt, int maxTok, boolean noThink)
+            throws Exception {
+        JSONObject o = new JSONObject();
+        JSONArray parts = new JSONArray();
+        parts.put(new JSONObject().put("text", sistem + "\n\n" + prompt));
+        JSONArray contents = new JSONArray();
+        contents.put(new JSONObject().put("role", "user").put("parts", parts));
+        o.put("contents", contents);
+
+        JSONObject gc = new JSONObject();
+        gc.put("temperature", 0);
+        gc.put("maxOutputTokens", maxTok);
+        if (noThink) {
+            gc.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));
+        }
+        o.put("generationConfig", gc);
+        return o.toString();
+    }
+
+    private static String hurufOpenRouter(String txt) throws Exception {
         JSONObject o = new JSONObject(txt);
         JSONArray ch = o.optJSONArray("choices");
         if (ch == null || ch.length() == 0) {
+            return "";
+        }
+        JSONObject m = ch.optJSONObject(0);
+        JSONObject msg = m == null ? null : m.optJSONObject("message");
+        return msg == null ? "" : msg.optString("content", "");
+    }
+
+    private static String teksGemini(String txt) throws Exception {
+        JSONObject o = new JSONObject(txt);
+        JSONArray cs = o.optJSONArray("candidates");
+        if (cs == null || cs.length() == 0) {
+            return "";
+        }
+        JSONObject c = cs.optJSONObject(0);
+        JSONObject ct = c == null ? null : c.optJSONObject("content");
+        JSONArray ps = ct == null ? null : ct.optJSONArray("parts");
+        if (ps == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ps.length(); i++) {
+            JSONObject p = ps.optJSONObject(i);
+            if (p == null || p.optBoolean("thought", false)) {
+                continue;
+            }
+            b.append(p.optString("text", ""));
+        }
+        return b.toString();
+    }
+
+    /**
+     * Pulls the answer letters out of a model reply. Standalone A-E (as in "A, C, D") are
+     * preferred; a bare run like "ACD" is accepted as a fallback. Sorted and de-duplicated.
+     */
+    private static String semuaHuruf(String c) {
+        if (c == null || c.length() == 0) {
             return null;
         }
-        JSONObject msg = ch.optJSONObject(0);
-        if (msg == null) {
-            return null;
-        }
-        JSONObject m = msg.optJSONObject("message");
-        String c = m == null ? "" : m.optString("content", "");
+        boolean[] ada = new boolean[5];
+        int n = 0;
         for (int i = 0; i < c.length(); i++) {
             char x = Character.toUpperCase(c.charAt(i));
             if (x < 'A' || x > 'E') {
@@ -803,18 +1152,35 @@ public final class JcAiSolver {
             }
             boolean kiri = i == 0 || !Character.isLetter(c.charAt(i - 1));
             boolean kanan = i + 1 >= c.length() || !Character.isLetter(c.charAt(i + 1));
-            if (kiri && kanan) {
-                return String.valueOf(x);
+            if (!kiri || !kanan) {
+                continue;
+            }
+            if (!ada[x - 'A']) {
+                ada[x - 'A'] = true;
+                n++;
             }
         }
-        for (int i = 0; i < c.length(); i++) {
-            char x = Character.toUpperCase(c.charAt(i));
-            if (x >= 'A' && x <= 'E') {
-                return String.valueOf(x);
+        if (n == 0) {
+            for (int i = 0; i < c.length(); i++) {
+                char x = Character.toUpperCase(c.charAt(i));
+                if (x >= 'A' && x <= 'E' && !ada[x - 'A']) {
+                    ada[x - 'A'] = true;
+                    n++;
+                }
             }
         }
-        return null;
+        if (n == 0) {
+            return null;
+        }
+        StringBuilder b = new StringBuilder(5);
+        for (int i = 0; i < 5; i++) {
+            if (ada[i]) {
+                b.append((char) ('A' + i));
+            }
+        }
+        return b.toString();
     }
+
 
     private static String susun(String q, String[] o) {
         StringBuilder b = new StringBuilder(1200);

@@ -62,12 +62,15 @@ test tools. It is not official software. It contains:
 
 ## Current state (2026-12-02)
 
-- v1, v1-ai and the clone compile and pass static verification.
+- v1, v1-ai and the clone compile and pass static verification. The v2 APK was dropped from the
+  repo and the release; its tree is no longer shipped.
 - None of the APKs have been run on a physical device (no phone connected).
 - The OpenRouter free tier hit its daily cap (`429 free-models-per-day`), so live accuracy is
   currently unmeasured. See `docs/06-verification.md` for the last good numbers.
-- The shipped v2 APK still has manifest leftovers (dead `Nyonteks`/`NewService` entries, kiosk
-  permissions, PairIP application class). Intent vs reality is documented in `docs/02-branches.md`.
+- The AI builds now answer multi-answer (PGK) questions, have a two-pass audit, a chat panel
+  (`💬`), and a Gemini provider keyed by prefix (`AIza…`). None of that has been run on a phone.
+- `test/ekonomi/` holds the 20-question PGK set used to measure accuracy (`probe_ekonomi.py`,
+  `ekonomi.html`).
 
 ## Where to continue
 
