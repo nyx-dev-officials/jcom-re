@@ -3,7 +3,7 @@
 import io, os, shutil, sys
 
 WORK = os.path.join(os.environ.get('TEMP', r'C:/Users/bian/AppData/Local/Temp'), 'jcom')
-BASE = os.path.join(WORK, 'base2')
+BASE = os.environ.get('JCOM_BASE') or os.path.join(WORK, 'base2')
 JHD = os.path.join(BASE, 'smali', 'classes3', 'com', 'jcomdroid_universal', 'jh')
 BA = os.path.join(JHD, 'BrowserApp.smali')
 SRC16 = os.path.join(WORK, 'build', 'smali', 'classes3', 'com', 'jcomdroid_universal', 'jh', 'BrowserApp$16.smali')

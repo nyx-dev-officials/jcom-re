@@ -12,6 +12,7 @@ Only the original is Play-signed, so installing over it requires uninstalling fi
 | `jcom-v1-ai-signed.apk` | `base2` | v1 + "Keluar ujian" dialog + AI solver (`classes5.dex`) |
 | `jcom-final-signed.apk` | v2 tree | de-kiosked build + exit codes 11–16 + anti-peek mesh |
 | `jcom-v1-ai-fakeexam-signed.apk` | `base2fake` | v1-ai with the fake CBT bundled in assets, for testing |
+| `jcom-v1-ai-clone-signed.apk` | `base2clone` | v1-ai under app ID `…jh.ai`, installs beside v1 |
 
 ## v1 — activation gate
 
@@ -72,6 +73,32 @@ Type in the "Keluar ujian" dialog:
 `JcPrivacy` is a full-screen dark mesh (`0xB4` grid every 3 dp + `0x33` scrim) added to the
 decor view, hidden by default, non-touchable. It is a software filter — it lowers readability at
 an angle, it cannot narrow the LCD's physical viewing angle.
+
+## Clone variant (two apps at once)
+
+Android allows only one install per application ID, so the v1-ai build replaces the v1 build
+when installed. `jcom-v1-ai-clone-signed.apk` is the same v1-ai build under application ID
+`com.jcomdroid_universal.jh.ai` (launcher label "JCom AI"), so it installs **alongside**
+`jcom-v1-locked-signed.apk`.
+
+This is possible because:
+
+- all component names in the manifest are already fully qualified (no `.Splash` shorthand);
+- the app never calls `getPackageName()` and has no `const-string` of its own package;
+- `applicationId` and the Java/smali package can differ — the `R` class and resource IDs stay
+  at `com.jcomdroid_universal.jh`.
+
+`build/jc-ai/patch_clone_manifest.py` changes only the `package` attribute plus the four
+identity strings (the AndroidX dynamic-receiver permission and the `androidx-startup` /
+Picasso provider authorities). Class names are untouched and the script asserts that.
+
+Install both with `adb install -r` (same signing key, no uninstall needed). The activation code
+is per-package `SharedPreferences`, so enter `152298` again in the clone. Exam attempt state is
+on the school server, not in the app, so the clone sees the same account.
+
+Caveat: both APKs are signed with the same key and the original app has a package-visibility
+`<queries>` block used for clone/parallel-app detection. A clone has a different app ID, so it
+is not in that list, but whether a school CBT server notices two JCom installs is **unverified**.
 
 ## Fake-exam test variant
 

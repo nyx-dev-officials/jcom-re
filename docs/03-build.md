@@ -67,7 +67,15 @@ bash build/jc-ai/build_v1_ai.sh
 
 # v1-ai + bundled fake CBT
 bash build/jc-ai/build_fake_exam.sh
+
+# v1-ai as a second app (own application id, installs beside v1)
+bash build/jc-ai/build_v1_ai_clone.sh
 ```
+
+The clone script copies `base2` to `base2clone`, applies the v1-ai patch with
+`JCOM_BASE=…/base2clone`, then rewrites only the manifest identity
+(`build/jc-ai/patch_clone_manifest.py`). To clone a different build, change `SRC`, `DST` and
+`NEWID` at the top of the script. Never copy `base2clone` back over `base2`.
 
 Each script: patch/concat → APKEditor `b` → inject `classes5.dex` stored (uncompressed) →
 `zipalign -p 4` → `apksigner sign --v2 --v3` → copy to `build/` and `~/Downloads`.
