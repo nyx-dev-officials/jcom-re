@@ -34,6 +34,7 @@ NOTES/                             raw historical working notes
 - **Testing (read the mechanics-vs-AI warning):** [`docs/04-testing.md`](docs/04-testing.md)
 - **The solver:** [`docs/05-ai-solver.md`](docs/05-ai-solver.md)
 - **What is actually verified:** [`docs/06-verification.md`](docs/06-verification.md)
+- **Hand off to another agent:** [`docs/07-continue-prompt.md`](docs/07-continue-prompt.md)
 
 ## Quick test (no device, no API key)
 

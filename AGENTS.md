@@ -24,6 +24,7 @@ test tools. It is not official software. It contains:
 5. `docs/04-testing.md` — how to test (mechanics vs AI accuracy — read the warning)
 6. `docs/05-ai-solver.md` — the solver internals, request shape, selector fixes
 7. `docs/06-verification.md` — what is actually verified, checksums, open items
+8. `docs/07-continue-prompt.md` — copy-paste prompt to hand the project to another agent
 
 ## Hard rules
 
