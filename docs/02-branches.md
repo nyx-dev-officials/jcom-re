@@ -1,0 +1,87 @@
+# 02 — Build variants
+
+Four APKs are shipped in `build/`. All are signed with the same key
+(`build/jcom-rebuild.keystore`, alias `jcomrebuild`, pass `jcomre2026`,
+cert SHA-256 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0`).
+Only the original is Play-signed, so installing over it requires uninstalling first.
+
+| APK | Base | Purpose |
+|---|---|---|
+| `jcom-original.apk` | Play Store | untouched reference, for diffing |
+| `jcom-v1-locked-signed.apk` | `base2` | otherwise 1:1 rebuild + one-time activation code |
+| `jcom-v1-ai-signed.apk` | `base2` | v1 + "Keluar ujian" dialog + AI solver (`classes5.dex`) |
+| `jcom-final-signed.apk` | v2 tree | de-kiosked build + exit codes 11–16 + anti-peek mesh |
+| `jcom-v1-ai-fakeexam-signed.apk` | `base2fake` | v1-ai with the fake CBT bundled in assets, for testing |
+
+## v1 — activation gate
+
+Only `Splash` is patched. Before the splash proceeds, `Splash.mintaKode()` shows a non-cancelable
+**Aktivasi** dialog; the correct code is `152298`. On success it stores
+`SharedPreferences("jc").getBoolean("akt", false)` and continues. A wrong code shows
+"Kode aktivasi salah" and kills the process after 2 s. One-time per install.
+
+Everything else in v1 is byte-for-byte the rebuild the author ran (the 1:1 build).
+
+## v1-ai — AI auto-solver
+
+Built on `base2`. Two changes:
+
+1. `BrowserApp` gets a "Keluar ujian" dialog (password box, Batal/Keluar, not cancelable).
+   `152298` = real exit, `11` = toggle the floating AI pill, anything else = error toast.
+2. A new `classes5.dex` with `JcAiSolver` (source in `build/jc-ai/JcAiSolver.java`).
+
+See `05-ai-solver.md` for the request shape, selectors and tuning history.
+
+## v2 — de-kiosked build
+
+Built from the separate v2 tree. What the notes say was intended: no `lockTaskMode`,
+`resizeableActivity=true`, PairIP application class replaced by `SchoolBrandingApplication`,
+kiosk permissions and `<queries>` removed, `NewService`/`Nyonteks` deleted, anti-cheat methods
+neutralised, `FLAG_SECURE` removed.
+
+**Verified reality of the shipped `jcom-final-signed.apk`** (checked 2026-12-02 with aapt2 and
+dex string scan):
+
+- 5 dex files: support, decoy, app, libraries, `classes5.dex` = `JcPrivacy` (+ `$Mesh`)
+- `NewService` / `Nyonteks` classes are **gone**, but their `<activity>`/`<service>` entries are
+  **still in the manifest** — nothing starts them, so they are dead declarations that would crash
+  if launched
+- `BrowserApp` has `resizeableActivity=true` and **no** `lockTaskMode`
+- the manifest still declares `com.pairip.application.Application`; `LicenseClient.checkLicense`
+  is a no-op stub. `SchoolBrandingApplication` exists but is not referenced by the manifest
+- kiosk permissions and the `<queries>` block are **still present** in the manifest (unused)
+- `FLAG_SECURE` (0x2000) is absent from the app package, so screenshots work again
+
+Treat the "intended" list in `NOTES/04-handover-rebuild.md` §3 as intent, not as the state of this
+file. Cleaning the manifest leftovers is listed as an open item in `06-verification.md`.
+
+### Exit codes in v2
+
+Type in the "Keluar ujian" dialog:
+
+| Code | Action |
+|---|---|
+| `152298` | exit the exam (`performHardExit` → logout → Dashboard) |
+| `11` | toggle anti-peek mesh + brightness 1% / normal |
+| `12` | reload the CBT page |
+| `13` | open the CBT login page (`baseUrl`) |
+| `14` | clear WebView cache/history/form data + cookies |
+| `15` | brightness 1% |
+| `16` | brightness back to system |
+
+`JcPrivacy` is a full-screen dark mesh (`0xB4` grid every 3 dp + `0x33` scrim) added to the
+decor view, hidden by default, non-touchable. It is a software filter — it lowers readability at
+an angle, it cannot narrow the LCD's physical viewing angle.
+
+## Fake-exam test variant
+
+`jcom-v1-ai-fakeexam-signed.apk` bundles `test/fake-ujian/` into `assets/fake/` and patches three
+smali files (`build/jc-ai/patch_fake_exam.py`):
+
+- `Splash` → starts `ExamEntryActivity` directly (skips the school URL/login flow)
+- `ExamEntryActivity.loadConfig()` → `examLogin = file:///android_asset/fake/ujian.html?n=50`,
+  empty `JSONObject` config, then `checkDevice()`
+- `BrowserApp` → `setAllowFileAccess(true)` / `setAllowContentAccess(true)`
+
+Flow on device: launch → activation `152298` → "Persiapan Ujian" → **Mulai** → fake CBT inside
+`BrowserApp` → Keluar → `11` → AI pill. This build is for testing only; it is not the deliverable.

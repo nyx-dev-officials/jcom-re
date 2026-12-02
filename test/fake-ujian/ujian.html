@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBT — Ujian Sekolah</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #eef1f6; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+  body { min-height: 100vh; }
+
+  .topbar { height: 56px; background: #0b1444; display: flex; align-items: center;
+            justify-content: flex-end; gap: 10px; padding: 0 18px; }
+  .topbar .ic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center;
+                justify-content: center; color: #e8ecff; font-size: 20px; }
+  .topbar .ic.sq { border-radius: 6px; }
+  .topbar .ic:active { background: rgba(255,255,255,.12); }
+
+  .hero { position: relative; height: 118px; padding: 14px 18px;
+          background: linear-gradient(160deg, #2f7de1 0%, #3f63dd 55%, #5b4bd6 100%);
+          display: flex; align-items: flex-start; }
+  .logo { width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe680, #f2c200 60%, #d19b00);
+          display: flex; align-items: center; justify-content: center; color: #7a4b00; font-size: 28px;
+          box-shadow: 0 6px 14px rgba(0,0,0,.18); }
+  .who { margin-left: auto; text-align: right; color: #f2f6ff; font-size: 12px; line-height: 1.5; }
+
+  .card { background: #fff; margin: -26px 14px 40px; border-radius: 18px; padding: 16px 14px 0;
+          box-shadow: 0 10px 26px rgba(15, 30, 70, .10); position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; inset: 10px 12px auto; height: 130px;
+                  background: repeating-linear-gradient(45deg, rgba(15,30,70,.035) 0 2px, transparent 2px 26px);
+                  border-radius: 10px; pointer-events: none; }
+
+  .timerow { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
+  .timer { border: 1.6px solid #1f2937; border-radius: 20px; padding: 7px 16px; font-size: 13px;
+           letter-spacing: .06em; color: #111827; background: #fff; }
+  .gridbtn { width: 44px; height: 32px; border-radius: 9px; border: 0; background: #2e7dd1; color: #fff;
+             font-size: 15px; }
+
+  .soalhead { margin-top: 16px; text-align: center; font-size: 15px; color: #1f2937; font-weight: 600; }
+  .fontrow { margin-top: 4px; text-align: center; font-size: 11px; color: #6b7280; }
+  .fontrow span { display: inline-block; margin-left: 8px; color: #374151; font-weight: 600; }
+
+  hr { border: 0; border-top: 1px solid #e6e9ef; margin: 12px -14px; }
+
+  .qtext { font-size: 13.5px; line-height: 1.65; color: #333; white-space: pre-wrap; padding: 2px 2px 10px; }
+
+  .opts { display: flex; flex-direction: column; gap: 3px; padding: 4px 0 10px; }
+  .opt { display: flex; align-items: flex-start; gap: 10px; padding: 6px 4px; border-radius: 8px; }
+  .opt input { appearance: none; -webkit-appearance: none; width: 15px; height: 15px; margin: 2px 0 0;
+               border: 1.5px solid #b9c2cf; border-radius: 3px; background: #fff; flex: 0 0 auto; }
+  .opt input:checked { background: #2e7dd1; border-color: #2e7dd1;
+                       box-shadow: inset 0 0 0 2px #fff; }
+  .opt .mark { font-size: 12.5px; color: #4b5563; min-width: 16px; }
+  .opt .txt { font-size: 12.8px; line-height: 1.5; color: #333; }
+
+  .bar { display: flex; align-items: center; justify-content: space-between;
+         padding: 14px 6px 18px; }
+  .bar button { border: 0; height: 30px; border-radius: 16px; color: #fff; font-size: 11px; }
+  .prev { width: 64px; background: #e04b4b; }
+  .ragu { width: 116px; background: #f2b233; letter-spacing: .04em; }
+  .next { width: 64px; background: #1e88e5; }
+  .ragu.on { background: #d99a12; }
+
+  .fab { position: fixed; right: 14px; bottom: 26px; width: 46px; height: 46px; border-radius: 50%;
+         background: #f6a11c; color: #fff; display: flex; align-items: center; justify-content: center;
+         box-shadow: 0 6px 16px rgba(0,0,0,.22); font-size: 18px; }
+
+  .sheet { position: fixed; inset: 0; background: rgba(10,15,30,.42); display: none;
+           align-items: flex-end; z-index: 9; }
+  .sheet.on { display: flex; }
+  .sheet .inner { background: #fff; width: 100%; max-height: 62vh; overflow: auto;
+                  border-radius: 16px 16px 0 0; padding: 14px; }
+  .sheet h4 { margin: 0 0 10px; font-size: 13px; color: #374151; }
+  .cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .cells button { height: 34px; border-radius: 8px; border: 1px solid #d7dce5; background: #f7f9fc;
+                  font-size: 12px; color: #374151; }
+  .cells button.done { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; }
+  .cells button.now { outline: 2px solid #1e88e5; }
+
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+           background: rgba(17,24,39,.9); color: #fff; font-size: 12px; padding: 8px 14px;
+           border-radius: 16px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  .result { position: fixed; inset: auto 14px 84px; background: #0f172a; color: #e2e8f0;
+            font-size: 12px; padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; display: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="ic" title="Refresh">&#8635;</div>
+  <div class="ic sq" title="Menu">&#9776;</div>
+</div>
+
+<div class="hero">
+  <div class="logo">&#9733;</div>
+  <div class="who">Albien Affan Maulana (262710277)<br><span id="examtitle"></span></div>
+</div>
+
+<div class="card">
+  <div class="timerow">
+    <div class="timer" id="timer">01:00:00</div>
+    <button class="gridbtn" id="gridbtn" title="Daftar soal">&#9638;</button>
+  </div>
+
+  <div class="soalhead">Soal nomor <span id="no">1</span></div>
+  <div class="fontrow">Ukuran font soal : <span>A-</span> <span>A+</span></div>
+
+  <hr>
+
+  <div class="qtext" id="qtext"></div>
+
+  <div class="opts" id="opts"></div>
+
+  <hr>
+
+  <div class="bar">
+    <button class="prev" id="prev" title="Sebelumnya">&#9664;</button>
+    <button class="ragu" id="ragu">&#9201; RAGU-RAGU</button>
+    <button class="next" id="next" title="Selanjutnya">&#9654;</button>
+  </div>
+</div>
+
+<div class="fab">&#9201;</div>
+<div class="toast" id="toast"></div>
+<div class="result" id="result"></div>
+
+<div class="sheet" id="sheet">
+  <div class="inner">
+    <h4>Daftar soal</h4>
+    <div class="cells" id="cells"></div>
+  </div>
+</div>
+
+<script src="bank.js"></script>
+<script src="solver.js"></script>
+<script>
+(function () {
+  var N = parseInt((new URLSearchParams(location.search).get('n') || '50'), 10);
+  if (!N || N < 1) N = 50;
+  var DIFF = new URLSearchParams(location.search).get('d') || 'campur';
+  var SRC = DIFF === 'sulit' ? window.BANK.filter(function (x) { return x.d >= 3; }) : window.BANK;
+  if (!SRC.length) SRC = window.BANK;
+  var label = DIFF === 'sulit' ? ' · tingkat sulit' : '';
+  document.getElementById('examtitle').textContent = 'Ujian Sekolah — ' + N + ' soal' + label;
+  document.title = 'CBT — ' + N + ' soal' + (DIFF === 'sulit' ? ' (sulit)' : '');
+
+  var soal = [];
+  for (var i = 0; i < N; i++) {
+    var b = SRC[i % SRC.length];
+    var q = b.q;
+    if (i >= SRC.length) { q = q + '\n\n(soal ' + (i + 1) + ')'; }
+    soal.push({ q: q, o: b.o.slice(), k: b.k });
+  }
+
+  var cur = 0;
+  var jawab = {};       // nomor -> huruf
+  var ragu = {};
+
+  function render() {
+    var s = soal[cur];
+    document.getElementById('no').textContent = String(cur + 1);
+    document.getElementById('qtext').textContent = s.q;
+
+    var box = document.getElementById('opts');
+    box.textContent = '';
+    for (var j = 0; j < s.o.length; j++) {
+      var lab = document.createElement('label');
+      lab.className = 'opt';
+      var inp = document.createElement('input');
+      inp.type = 'checkbox';
+      inp.setAttribute('data-no', String(cur));
+      inp.setAttribute('data-huruf', 'ABCDE'.charAt(j));
+      if (jawab[cur] === 'ABCDE'.charAt(j)) { inp.checked = true; }
+      inp.addEventListener('change', function (e) {
+        var el = e.currentTarget;
+        var no = el.getAttribute('data-no');
+        var h = el.getAttribute('data-huruf');
+        if (el.checked) {
+          jawab[no] = h;
+          var sibs = el.closest('.opts').querySelectorAll('input');
+          for (var z = 0; z < sibs.length; z++) {
+            if (sibs[z] !== el) { sibs[z].checked = false; }
+          }
+        } else if (jawab[no] === h) {
+          delete jawab[no];
+        }
+        paintCells();
+      });
+      var mk = document.createElement('span');
+      mk.className = 'mark';
+      mk.textContent = 'ABCDE'.charAt(j) + '.';
+      var tx = document.createElement('span');
+      tx.className = 'txt';
+      tx.textContent = s.o[j];
+      lab.appendChild(inp);
+      lab.appendChild(mk);
+      lab.appendChild(tx);
+      box.appendChild(lab);
+    }
+
+    document.getElementById('ragu').className = 'ragu' + (ragu[cur] ? ' on' : '');
+    paintCells();
+  }
+
+  function paintCells() {
+    var c = document.getElementById('cells');
+    if (!c.childNodes.length) {
+      for (var i = 0; i < N; i++) {
+        var b = document.createElement('button');
+        b.textContent = String(i + 1);
+        b.setAttribute('data-i', String(i));
+        b.addEventListener('click', function (e) {
+          cur = parseInt(e.currentTarget.getAttribute('data-i'), 10);
+          document.getElementById('sheet').className = 'sheet';
+          render();
+        });
+        c.appendChild(b);
+      }
+    }
+    for (var j = 0; j < c.childNodes.length; j++) {
+      var el = c.childNodes[j];
+      el.className = (jawab[j] ? 'done ' : '') + (j === cur ? 'now' : '');
+    }
+  }
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast on';
+    setTimeout(function () { t.className = 'toast'; }, 1200);
+  }
+
+  document.getElementById('next').addEventListener('click', function () {
+    if (cur < N - 1) { cur++; render(); }
+    else { toast('Soal terakhir'); }
+  });
+  document.getElementById('prev').addEventListener('click', function () {
+    if (cur > 0) { cur--; render(); }
+    else { toast('Soal pertama'); }
+  });
+  document.getElementById('ragu').addEventListener('click', function () {
+    ragu[cur] = !ragu[cur];
+    render();
+  });
+  document.getElementById('gridbtn').addEventListener('click', function () {
+    document.getElementById('sheet').className = 'sheet on';
+  });
+  document.getElementById('sheet').addEventListener('click', function (e) {
+    if (e.target.id === 'sheet') { document.getElementById('sheet').className = 'sheet'; }
+  });
+
+  var left = 3600;
+  setInterval(function () {
+    if (left > 0) { left--; }
+    var h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
+    var p = function (v) { return (v < 10 ? '0' : '') + v; };
+    document.getElementById('timer').textContent = p(h) + ':' + p(m) + ':' + p(s);
+  }, 1000);
+
+  // test hooks (not read by the solver, which only parses the DOM text)
+  window.__ujian = {
+    n: N,
+    bank: soal,
+    cur: function () { return cur; },
+    jawab: jawab,
+    hasil: function () {
+      var benar = 0, salah = 0;
+      for (var i = 0; i < N; i++) {
+        if (jawab[i] === undefined) continue;
+        if (jawab[i] === 'ABCDE'.charAt(soal[i].k)) { benar++; } else { salah++; }
+      }
+      return { benar: benar, salah: salah, terisi: benar + salah, total: N };
+    }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

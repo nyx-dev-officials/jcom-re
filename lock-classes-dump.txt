@@ -1,0 +1,489 @@
+﻿
+>   Class descriptor  : 'Lcom/jcomdroid_universal/jh/BootDeviceReceivers;'
+    Access flags      : 0x0011 (PUBLIC FINAL)
+    Superclass        : 'Landroid/content/BroadcastReceiver;'
+    Interfaces        -
+    Static fields     -
+    Instance fields   -
+    Direct methods    -
+      #0              : (in Lcom/jcomdroid_universal/jh/BootDeviceReceivers;)
+        name          : '<init>'
+        type          : '()V'
+        access        : 0x10001 (PUBLIC CONSTRUCTOR)
+        code          -
+        registers     : 1
+        ins           : 1
+        outs          : 1
+        insns size    : 4 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=9
+        locals        :
+          0x0000 - 0x0004 reg=0 this Lcom/jcomdroid_universal/jh/BootDeviceReceivers;
+    Virtual methods   -
+      #0              : (in Lcom/jcomdroid_universal/jh/BootDeviceReceivers;)
+        name          : 'onReceive'
+        type          : '(Landroid/content/Context;Landroid/content/Intent;)V'
+        access        : 0x0001 (PUBLIC)
+        code          -
+        registers     : 4
+        ins           : 3
+        outs          : 3
+        insns size    : 13 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0002 line=14
+        locals        :
+          0x0000 - 0x000d reg=1 this Lcom/jcomdroid_universal/jh/BootDeviceReceivers;
+          0x0000 - 0x000d reg=2 (null) Landroid/content/Context;
+          0x0000 - 0x000d reg=3 (null) Landroid/content/Intent;
+    source_file_idx   : 8861 (BootDeviceReceiver.kt)
+  
+  Class #4211            -
+    Class descriptor  : 'Lcom/jcomdroid_universal/jh/BrowserApp$$ExternalSyntheticLambda0;'
+    Access flags      : 0x1011 (PUBLIC FINAL SYNTHETIC)
+    Superclass        : 'Ljava/lang/Object;'
+    Interfaces        -
+      #0              : 'Ljava/lang/Runnable;'
+    Static fields     -
+    Instance fields   -
+      #0              : (in Lcom/jcomdroid_universal/jh/BrowserApp$$ExternalSyntheticLambda0;)
+        name          : 'f$0'
+        type          : 'Lcom/jcomdroid_universal/jh/BrowserApp;'
+        access        : 0x1011 (PUBLIC FINAL SYNTHETIC)
+    Direct methods    -
+      #0              : (in Lcom/jcomdroid_universal/jh/BrowserApp$$ExternalSyntheticLambda0;)
+        name          : '<init>'
+        type          : '(Lcom/jcomdroid_universal/jh/BrowserApp;)V'
+        access        : 0x11001 (PUBLIC SYNTHETIC CONSTRUCTOR)
+        code          -
+        registers     : 2
+        ins           : 2
+        outs          : 1
+        insns size    : 6 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=0
+        locals        :
+          0x0000 - 0x0006 reg=0 this Lcom/jcomdroid_universal/jh/BrowserApp$$ExternalSyntheticLambda0;
+          0x0000 - 0x0006 reg=1 (null) Lcom/jcomdroid_universal/jh/BrowserApp;
+    Virtual methods   -
+      #0              : (in Lcom/jcomdroid_universal/jh/BrowserApp$$ExternalSyntheticLambda0;)
+        name          : 'run'
+        type          : '()V'
+        access        : 0x0011 (PUBLIC FINAL)
+        code          -
+        registers     : 2
+        ins           : 1
+        outs          : 1
+        insns size    : 6 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=0
+>   Class descriptor  : 'Lcom/jcomdroid_universal/jh/BrowserApp;'
+    Access flags      : 0x0001 (PUBLIC)
+    Superclass        : 'Landroidx/appcompat/app/AppCompatActivity;'
+    Interfaces        -
+    Static fields     -
+      #0              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'EXTRA_URL'
+        type          : 'Ljava/lang/String;'
+        access        : 0x0019 (PUBLIC STATIC FINAL)
+        value         : "url"
+      #1              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'PIN_TIMEOUT_MS'
+        type          : 'J'
+        access        : 0x001a (PRIVATE STATIC FINAL)
+        value         : 10000
+    Instance fields   -
+      #0              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'audioManager'
+        type          : 'Landroid/media/AudioManager;'
+        access        : 0x0002 (PRIVATE)
+      #1              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'baseUrl'
+        type          : 'Ljava/lang/String;'
+        access        : 0x0002 (PRIVATE)
+      #2              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'blockDialog'
+        type          : 'Landroid/app/AlertDialog;'
+        access        : 0x0002 (PRIVATE)
+      #3              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'cfgAlarm'
+        type          : 'I'
+        access        : 0x0002 (PRIVATE)
+      #4              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'cfgDevMode'
+        type          : 'I'
+        access        : 0x0002 (PRIVATE)
+      #5              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'cfgFloatApp'
+        type          : 'I'
+        access        : 0x0002 (PRIVATE)
+      #6              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'cfgMultiWindows'
+        type          : 'I'
+        access        : 0x0002 (PRIVATE)
+      #7              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'cfgUsbDebug'
+        type          : 'I'
+        access        : 0x0002 (PRIVATE)
+      #8              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'detectedAIApp'
+        type          : 'Ljava/lang/String;'
+        access        : 0x0002 (PRIVATE)
+      #9              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'detectedCloneApp'
+        type          : 'Ljava/lang/String;'
+        access        : 0x0002 (PRIVATE)
+      #10              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'detectedFloatingApp'
+        type          : 'Ljava/lang/String;'
+        access        : 0x0002 (PRIVATE)
+      #11              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'deviceCallback'
+        type          : 'Landroid/media/AudioDeviceCallback;'
+        access        : 0x0002 (PRIVATE)
+      #12              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'everPinned'
+        type          : 'Z'
+        access        : 0x0002 (PRIVATE)
+      #13              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'hasSubmittedOnWired'
+        type          : 'Z'
+        access        : 0x0002 (PRIVATE)
+      #14              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'hideLoading'
+        type          : 'Ljava/lang/Runnable;'
+        access        : 0x0012 (PRIVATE FINAL)
+      #15              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+        name          : 'isBackPressed'
+        type          : 'Z'
+        access        : 0x0002 (PRIVATE)
+      #16              : (in Lcom/jcomdroid_universal/jh/BrowserApp;)
+>   Class descriptor  : 'Lcom/jcomdroid_universal/jh/ExamEntryActivity;'
+    Access flags      : 0x0001 (PUBLIC)
+    Superclass        : 'Landroidx/appcompat/app/AppCompatActivity;'
+    Interfaces        -
+    Static fields     -
+      #0              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'BLUETOOTH_REQUEST'
+        type          : 'I'
+        access        : 0x001a (PRIVATE STATIC FINAL)
+        value         : 8701
+      #1              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'DEFAULT_PRIMARY'
+        type          : 'I'
+        access        : 0x001a (PRIVATE STATIC FINAL)
+        value         : -15434350
+    Instance fields   -
+      #0              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'busy'
+        type          : 'Z'
+        access        : 0x0002 (PRIVATE)
+      #1              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'config'
+        type          : 'Lorg/json/JSONObject;'
+        access        : 0x0002 (PRIVATE)
+      #2              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'examLogin'
+        type          : 'Ljava/lang/String;'
+        access        : 0x0002 (PRIVATE)
+      #3              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'launching'
+        type          : 'Z'
+        access        : 0x0002 (PRIVATE)
+      #4              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'primary'
+        type          : 'I'
+        access        : 0x0002 (PRIVATE)
+      #5              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'progress'
+        type          : 'Landroid/widget/ProgressBar;'
+        access        : 0x0002 (PRIVATE)
+      #6              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'retry'
+        type          : 'Landroid/widget/Button;'
+        access        : 0x0002 (PRIVATE)
+      #7              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : 'status'
+        type          : 'Landroid/widget/TextView;'
+        access        : 0x0002 (PRIVATE)
+    Direct methods    -
+      #0              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : '$r8$lambda$FodyoD-eJRI1_5ZUWdEAHvYeoEw'
+        type          : '(Lcom/jcomdroid_universal/jh/ExamEntryActivity;Landroid/content/DialogInterface;I)V'
+        access        : 0x1009 (PUBLIC STATIC SYNTHETIC)
+        code          -
+        registers     : 3
+        ins           : 3
+        outs          : 3
+        insns size    : 4 16-bit code units
+        catches       : (none)
+        positions     :
+        locals        :
+      #1              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : '$r8$lambda$PJEMfSJ3ZtfwpbIhY072A7sIgQ8'
+        type          : '(Lcom/jcomdroid_universal/jh/ExamEntryActivity;Landroid/view/View;)V'
+        access        : 0x1009 (PUBLIC STATIC SYNTHETIC)
+        code          -
+        registers     : 2
+        ins           : 2
+        outs          : 2
+        insns size    : 4 16-bit code units
+        catches       : (none)
+        positions     :
+        locals        :
+      #2              : (in Lcom/jcomdroid_universal/jh/ExamEntryActivity;)
+        name          : '$r8$lambda$X0s0DWELpyXiUqOlTGM2NYTJlYI'
+        type          : '(Lcom/jcomdroid_universal/jh/ExamEntryActivity;Landroid/content/DialogInterface;I)V'
+        access        : 0x1009 (PUBLIC STATIC SYNTHETIC)
+        code          -
+        registers     : 3
+        ins           : 3
+        outs          : 3
+>   Class descriptor  : 'Lcom/jcomdroid_universal/jh/NewService;'
+    Access flags      : 0x0001 (PUBLIC)
+    Superclass        : 'Landroid/app/Service;'
+    Interfaces        -
+    Static fields     -
+    Instance fields   -
+      #0              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : 'handler'
+        type          : 'Landroid/os/Handler;'
+        access        : 0x0012 (PRIVATE FINAL)
+      #1              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : 'player'
+        type          : 'Landroid/media/MediaPlayer;'
+        access        : 0x0002 (PRIVATE)
+      #2              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : 'stopTask'
+        type          : 'Ljava/lang/Runnable;'
+        access        : 0x0002 (PRIVATE)
+      #3              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : 'vibrator'
+        type          : 'Landroid/os/Vibrator;'
+        access        : 0x0002 (PRIVATE)
+    Direct methods    -
+      #0              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : '$r8$lambda$ot5w8ilfrKtSi7FMTKQ0IpV6jqw'
+        type          : '(Lcom/jcomdroid_universal/jh/NewService;I)V'
+        access        : 0x1009 (PUBLIC STATIC SYNTHETIC)
+        code          -
+        registers     : 2
+        ins           : 2
+        outs          : 2
+        insns size    : 4 16-bit code units
+        catches       : (none)
+        positions     :
+        locals        :
+      #1              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : '<init>'
+        type          : '()V'
+        access        : 0x10001 (PUBLIC CONSTRUCTOR)
+        code          -
+        registers     : 3
+        ins           : 1
+        outs          : 2
+        insns size    : 15 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=14
+          0x0003 line=15
+        locals        :
+          0x0000 - 0x000f reg=2 this Lcom/jcomdroid_universal/jh/NewService;
+      #2              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : 'lambda$onStartCommand$0'
+        type          : '(I)V'
+        access        : 0x1002 (PRIVATE SYNTHETIC)
+        code          -
+        registers     : 2
+        ins           : 2
+        outs          : 2
+        insns size    : 7 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=27
+        locals        :
+          0x0000 - 0x0007 reg=0 this Lcom/jcomdroid_universal/jh/NewService;
+          0x0000 - 0x0007 reg=1 (null) I
+      #3              : (in Lcom/jcomdroid_universal/jh/NewService;)
+        name          : 'stopAlarm'
+        type          : '()V'
+        access        : 0x0002 (PRIVATE)
+        code          -
+        registers     : 4
+        ins           : 1
+        outs          : 2
+        insns size    : 36 16-bit code units
+        catches       : 2
+          0x0010 - 0x0013
+            Ljava/lang/Exception; -> 0x0013
+          0x0013 - 0x0018
+            Ljava/lang/Exception; -> 0x0018
+        positions     :
+          0x0000 line=30
+>   Class descriptor  : 'Lcom/jcomdroid_universal/jh/Nyonteks;'
+    Access flags      : 0x0001 (PUBLIC)
+    Superclass        : 'Landroidx/appcompat/app/AppCompatActivity;'
+    Interfaces        -
+    Static fields     -
+    Instance fields   -
+      #0              : (in Lcom/jcomdroid_universal/jh/Nyonteks;)
+        name          : 'examLogin'
+        type          : 'Ljava/lang/String;'
+        access        : 0x0002 (PRIVATE)
+      #1              : (in Lcom/jcomdroid_universal/jh/Nyonteks;)
+        name          : 'exiting'
+        type          : 'Z'
+        access        : 0x0002 (PRIVATE)
+    Direct methods    -
+      #0              : (in Lcom/jcomdroid_universal/jh/Nyonteks;)
+        name          : '$r8$lambda$-bbd7pWwSxPBfQVWtDb-pGm_cEQ'
+        type          : '(Lcom/jcomdroid_universal/jh/Nyonteks;Landroid/view/View;)V'
+        access        : 0x1009 (PUBLIC STATIC SYNTHETIC)
+        code          -
+        registers     : 2
+        ins           : 2
+        outs          : 2
+        insns size    : 4 16-bit code units
+        catches       : (none)
+        positions     :
+        locals        :
+      #1              : (in Lcom/jcomdroid_universal/jh/Nyonteks;)
+        name          : '$r8$lambda$Waj9l88_vC8_kS0hvxIwDb5ScNI'
+        type          : '(Lcom/jcomdroid_universal/jh/Nyonteks;)V'
+        access        : 0x1009 (PUBLIC STATIC SYNTHETIC)
+        code          -
+        registers     : 1
+        ins           : 1
+        outs          : 1
+        insns size    : 4 16-bit code units
+        catches       : (none)
+        positions     :
+        locals        :
+      #2              : (in Lcom/jcomdroid_universal/jh/Nyonteks;)
+        name          : '<init>'
+        type          : '()V'
+        access        : 0x10001 (PUBLIC CONSTRUCTOR)
+        code          -
+        registers     : 2
+        ins           : 1
+        outs          : 1
+        insns size    : 7 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=10
+          0x0004 line=11
+        locals        :
+          0x0000 - 0x0007 reg=1 this Lcom/jcomdroid_universal/jh/Nyonteks;
+      #3              : (in Lcom/jcomdroid_universal/jh/Nyonteks;)
+        name          : 'askPassword'
+        type          : '()V'
+        access        : 0x0002 (PRIVATE)
+        code          -
+        registers     : 3
+        ins           : 1
+        outs          : 3
+        insns size    : 11 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=23
+        locals        :
+          0x0000 - 0x000b reg=2 this Lcom/jcomdroid_universal/jh/Nyonteks;
+      #4              : (in Lcom/jcomdroid_universal/jh/Nyonteks;)
+        name          : 'lambda$askPassword$1'
+        type          : '()V'
+        access        : 0x1002 (PRIVATE SYNTHETIC)
+        code          -
+        registers     : 3
+        ins           : 1
+        outs          : 3
+        insns size    : 35 16-bit code units
+        catches       : 1
+          0x0003 - 0x0006
+            Ljava/lang/Exception; -> 0x0006
+        positions     :
+>   Class descriptor  : 'Lcom/jcomdroid_universal/jh/Splash;'
+    Access flags      : 0x0001 (PUBLIC)
+    Superclass        : 'Landroidx/appcompat/app/AppCompatActivity;'
+    Interfaces        -
+    Static fields     -
+    Instance fields   -
+      #0              : (in Lcom/jcomdroid_universal/jh/Splash;)
+        name          : 'splashHandler'
+        type          : 'Landroid/os/Handler;'
+        access        : 0x0012 (PRIVATE FINAL)
+    Direct methods    -
+      #0              : (in Lcom/jcomdroid_universal/jh/Splash;)
+        name          : '$r8$lambda$RWOcq3jVpWy6vKElvLX0K0dd6JU'
+        type          : '(Lcom/jcomdroid_universal/jh/Splash;)V'
+        access        : 0x1009 (PUBLIC STATIC SYNTHETIC)
+        code          -
+        registers     : 1
+        ins           : 1
+        outs          : 1
+        insns size    : 4 16-bit code units
+        catches       : (none)
+        positions     :
+        locals        :
+      #1              : (in Lcom/jcomdroid_universal/jh/Splash;)
+        name          : '<init>'
+        type          : '()V'
+        access        : 0x10001 (PUBLIC CONSTRUCTOR)
+        code          -
+        registers     : 3
+        ins           : 1
+        outs          : 2
+        insns size    : 15 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=13
+          0x0003 line=14
+        locals        :
+          0x0000 - 0x000f reg=2 this Lcom/jcomdroid_universal/jh/Splash;
+      #2              : (in Lcom/jcomdroid_universal/jh/Splash;)
+        name          : 'lambda$onCreate$0'
+        type          : '()V'
+        access        : 0x1002 (PRIVATE SYNTHETIC)
+        code          -
+        registers     : 3
+        ins           : 1
+        outs          : 3
+        insns size    : 14 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=22
+          0x0007 line=23
+          0x000a line=24
+        locals        :
+          0x0000 - 0x000e reg=2 this Lcom/jcomdroid_universal/jh/Splash;
+    Virtual methods   -
+      #0              : (in Lcom/jcomdroid_universal/jh/Splash;)
+        name          : 'onCreate'
+        type          : '(Landroid/os/Bundle;)V'
+        access        : 0x0004 (PROTECTED)
+        code          -
+        registers     : 5
+        ins           : 2
+        outs          : 4
+        insns size    : 52 16-bit code units
+        catches       : (none)
+        positions     :
+          0x0000 line=18
+          0x0003 line=19
+          0x0008 line=21
+          0x0014 line=27
+          0x0016 line=28
+          0x001d line=32
+          0x0022 line=30
+          0x0025 line=35
+          0x002b line=36
+        locals        :
+          0x0000 - 0x0034 reg=3 this Lcom/jcomdroid_universal/jh/Splash;
+          0x0000 - 0x0034 reg=4 (null) Landroid/os/Bundle;
+      #1              : (in Lcom/jcomdroid_universal/jh/Splash;)
+        name          : 'onDestroy'
+        type          : '()V'
+
+

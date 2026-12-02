@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solver test — fake CBT</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #11161f;
+    --panel2: #0e131b;
+    --line: #1e2633;
+    --text: #c7d2e5;
+    --dim: #7c8aa0;
+    --faint: #4b5668;
+    --accent: #63b3ff;
+    --ok: #3ddc97;
+    --bad: #ff6b6b;
+    --warn: #ffc857;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 13px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 34px 22px 60px; }
+
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+  h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  h1 span { color: var(--dim); font-weight: 400; }
+  .sub { margin: 5px 0 0; color: var(--dim); font-size: 12px; }
+  .sub code { font-family: var(--mono); color: #9fb0c9; }
+
+  .actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  button.run {
+    font: 500 12px/1 var(--mono); color: var(--bg); background: var(--accent);
+    border: 0; border-radius: 6px; padding: 9px 14px; cursor: pointer;
+  }
+  button.run:hover { filter: brightness(1.08); }
+  button.run:disabled { background: var(--line); color: var(--faint); cursor: default; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+    margin: 22px 0 0; padding: 11px 14px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--panel2);
+    font-size: 12px; color: var(--dim);
+  }
+  .controls label { display: inline-flex; align-items: center; gap: 8px; }
+  .controls select, .controls input[type=number] {
+    font: 500 12px/1 var(--mono); color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px;
+  }
+  .controls input[type=number] { width: 66px; text-align: right; }
+  .controls select:focus, .controls input:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+  .controls input[type=checkbox] { accent-color: var(--accent); }
+
+  .summary {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    margin: 14px 0 20px; background: var(--line); border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden;
+  }
+  .summary div { background: var(--panel); padding: 12px 14px; }
+  .summary dt { margin: 0 0 3px; color: var(--faint); font: 600 10px/1 var(--mono);
+                letter-spacing: .1em; text-transform: uppercase; }
+  .summary dd { margin: 0; font: 600 20px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+  .summary dd small { color: var(--faint); font-size: 12px; font-weight: 400; }
+
+  .exam { border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+          margin-bottom: 10px; overflow: hidden; }
+  .exam-head { display: flex; align-items: center; gap: 12px; padding: 13px 14px; }
+  .exam-name { font-family: var(--mono); font-size: 13px; font-weight: 600; min-width: 92px; }
+  .exam-name small { color: var(--faint); font-weight: 400; }
+
+  .bar { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent);
+           transition: width .15s linear; }
+
+  .nilai { font: 600 11.5px/1 var(--mono); color: var(--dim); min-width: 74px; text-align: right; }
+  .nilai.hit { color: var(--ok); }
+  .nilai.miss { color: var(--bad); }
+
+  .badge { font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+           padding: 5px 8px; border-radius: 4px; border: 1px solid var(--line); color: var(--dim);
+           min-width: 74px; text-align: center; }
+  .badge.ok { color: var(--ok); border-color: rgba(61,220,151,.4); background: rgba(61,220,151,.07); }
+  .badge.bad { color: var(--bad); border-color: rgba(255,107,107,.4); background: rgba(255,107,107,.07); }
+  .badge.run { color: var(--accent); border-color: rgba(99,179,255,.4); background: rgba(99,179,255,.07); }
+
+  .metrics { display: none; border-top: 1px solid var(--line); background: var(--panel2); }
+  .exam.done .metrics { display: block; }
+  .metrics table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+  .metrics th, .metrics td { text-align: right; padding: 7px 14px; }
+  .metrics th:first-child, .metrics td:first-child { text-align: left; color: var(--dim); }
+  .metrics thead th { color: var(--faint); font-weight: 500; border-bottom: 1px solid var(--line); }
+  .metrics tbody tr + tr { border-top: 1px solid rgba(30,38,51,.6); }
+  .metrics td.zero { color: var(--faint); }
+  .metrics td.bad { color: var(--bad); }
+
+  .log { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--line);
+         font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--dim);
+         white-space: pre-wrap; }
+  .log:empty { display: none; }
+
+  footer { margin-top: 22px; color: var(--faint); font-size: 11.5px; font-family: var(--mono); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+         background: var(--faint); margin-right: 7px; vertical-align: 1px; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+
+  iframe { position: absolute; left: -9999px; top: 0; width: 420px; height: 860px;
+           border: 0; visibility: hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Solver test <span>/ fake CBT</span></h1>
+      <p class="sub">Menjalankan <code>solver.js</code> (hasil ekstrak dari <code>JcAiSolver.java</code>)
+         pada ujian palsu: baca → pilih → next, sampai target nilai tercapai.</p>
+    </div>
+    <div class="actions">
+      <button class="run" id="run">Run again</button>
+    </div>
+  </header>
+
+  <div class="controls">
+    <label>Tingkat
+      <select id="diff">
+        <option value="campur">Campur (40 soal)</option>
+        <option value="sulit">Sulit / HOTS (20 soal)</option>
+      </select>
+    </label>
+    <label>Target nilai
+      <input id="target" type="number" min="0" max="100" step="1" value="80">
+    </label>
+    <label><input id="stop" type="checkbox" checked> berhenti setelah target tercapai</label>
+  </div>
+
+  <dl class="summary">
+    <div><dt>Lulus</dt><dd><span id="pass">–</span><small> / 3</small></dd></div>
+    <div><dt>Rata-rata nilai</dt><dd id="avg">–</dd></div>
+    <div><dt>Target</dt><dd id="targetView">80</dd></div>
+    <div><dt>Waktu</dt><dd id="total">–</dd></div>
+  </dl>
+
+  <div id="exams"></div>
+
+  <footer>
+    <span class="dot" id="footdot"></span><span id="foot">siap dijalankan</span>
+  </footer>
+
+  <div id="frames"></div>
+</div>
+
+<script src="solver.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SIZES = [50, 40, 30];
+  var METRICS = [
+    ['baca', 'qBad'], ['nomor', 'nBad'], ['opsi', 'oBad'],
+    ['pilih', 'pickBad'], ['next', 'nextBad'], ['total', 'tBad']
+  ];
+  var running = false;
+  var DIFF = 'campur', TARGET = 80, STOP = true;
+
+  var elExams = document.getElementById('exams');
+  var elFrames = document.getElementById('frames');
+
+  function clampTarget(v) {
+    v = parseInt(v, 10);
+    if (isNaN(v)) v = 80;
+    return Math.max(0, Math.min(100, v));
+  }
+
+  function readControls() {
+    DIFF = document.getElementById('diff').value;
+    TARGET = clampTarget(document.getElementById('target').value);
+    document.getElementById('target').value = TARGET;
+    STOP = document.getElementById('stop').checked;
+    document.getElementById('targetView').textContent = TARGET;
+  }
+
+  function buildCards() {
+    elExams.textContent = '';
+    SIZES.forEach(function (n) {
+      var card = document.createElement('section');
+      card.className = 'exam';
+      card.id = 'exam-' + n;
+      card.innerHTML =
+        '<div class="exam-head">' +
+          '<span class="exam-name">' + n + ' <small>soal</small></span>' +
+          '<span class="bar"><i></i></span>' +
+          '<span class="nilai">–</span>' +
+          '<span class="badge">queue</span>' +
+        '</div>' +
+        '<div class="metrics">' +
+          '<table><thead><tr><th>soal terjawab</th>' +
+          METRICS.map(function (m) { return '<th>' + m[0] + '</th>'; }).join('') +
+          '</tr></thead><tbody></tbody></table>' +
+          '<pre class="log"></pre>' +
+        '</div>';
+      elExams.appendChild(card);
+    });
+  }
+
+  function card(n) { return document.getElementById('exam-' + n); }
+
+  function setBadge(n, cls, label) {
+    var b = card(n).querySelector('.badge');
+    b.className = 'badge' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+  }
+
+  function setProgress(n, pct) {
+    card(n).querySelector('.bar i').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  }
+
+  function setNilai(n, value) {
+    var el = card(n).querySelector('.nilai');
+    el.textContent = value === null ? '–' : 'nilai ' + value;
+    el.className = 'nilai' + (value === null ? '' : (value >= TARGET ? ' hit' : ' miss'));
+  }
+
+  function load(n) {
+    return new Promise(function (res) {
+      var f = document.createElement('iframe');
+      f.src = 'ujian.html?n=' + n + '&d=' + encodeURIComponent(DIFF);
+      f.onload = function () { setTimeout(function () { res(f); }, 200); };
+      elFrames.appendChild(f);
+    });
+  }
+
+  function cell(v) {
+    var td = document.createElement('td');
+    td.textContent = v;
+    if (v === 0) td.className = 'zero';
+    if (v > 0) td.className = 'bad';
+    return td;
+  }
+
+  async function testOne(n) {
+    var c = card(n);
+    c.classList.remove('done');
+    c.querySelector('tbody').textContent = '';
+    c.querySelector('.log').textContent = '';
+    setBadge(n, 'run', 'running');
+    setProgress(n, 0);
+    setNilai(n, null);
+
+    var f = await load(n);
+    var w = f.contentWindow, d = f.contentDocument;
+    var N = w.__ujian.n;
+    var perlu = Math.min(N, Math.ceil(TARGET * N / 100));
+    var qBad = 0, nBad = 0, oBad = 0, pickBad = 0, nextBad = 0, tBad = 0;
+    var detail = [];
+    var benar = 0, dijawab = 0;
+    var t0 = performance.now();
+
+    for (var i = 0; i < N; i++) {
+      if (STOP && benar >= perlu) break;
+
+      var raw = w.JSX.baca();
+      var b;
+      try { b = JSON.parse(raw); } catch (e) { detail.push('parse gagal: ' + String(raw).slice(0, 60)); break; }
+
+      if (b.n !== i + 1) { nBad++; if (detail.length < 8) detail.push('soal ' + (i + 1) + ': nomor=' + b.n); }
+      if (i === 0 && b.t !== N) { tBad++; detail.push('total terdeteksi=' + b.t + ' (harus ' + N + ')'); }
+
+      var expect = w.__ujian.bank[i].q.replace(/\s+/g, ' ').trim();
+      var got = (b.q || '').replace(/\s+/g, ' ').trim();
+      if (!got || got.indexOf(expect.slice(0, 40)) !== 0) {
+        qBad++;
+        if (detail.length < 10) detail.push('soal ' + (i + 1) + ' q="' + got.slice(0, 46) + '"');
+      }
+
+      if (!b.o || b.o.length !== 5) { oBad++; if (detail.length < 12) detail.push('soal ' + (i + 1) + ' opsi=' + (b.o ? b.o.length : 'null')); }
+
+      var kunci = 'ABCDE'.charAt(w.__ujian.bank[i].k);
+      var r = w.JSX.pilih('ABCDE'.indexOf(kunci));
+      var checked = d.querySelectorAll('#opts input:checked').length;
+      var stored = w.__ujian.jawab[i];
+      if (r !== 'ok' || checked !== 1 || stored !== kunci) {
+        pickBad++;
+        if (detail.length < 14) detail.push('pilih ' + (i + 1) + ': r=' + r + ' checked=' + checked + ' simpan=' + stored);
+      } else {
+        benar++;
+        dijawab++;
+      }
+
+      if (i < N - 1) {
+        var nx = w.JSX.next();
+        if (nx !== 'ok') nextBad++;
+        await new Promise(function (res) { setTimeout(res, 130); });
+        if (w.__ujian.cur() !== i + 1) { nextBad++; if (detail.length < 16) detail.push('next macet di soal ' + (i + 1)); }
+      }
+
+      setProgress(n, (i + 1) * 100 / N);
+    }
+
+    var dt = (performance.now() - t0) / 1000;
+    var hasil = w.__ujian.hasil();
+    var nilai = Math.round(hasil.benar * 100 / N);
+    var mekanikOk = qBad === 0 && nBad === 0 && oBad === 0 && pickBad === 0 && nextBad === 0 && tBad === 0;
+    var targetOk = !STOP || nilai >= TARGET;
+    var ok = mekanikOk && targetOk;
+
+    var tr = document.createElement('tr');
+    var th = document.createElement('td');
+    th.textContent = hasil.terisi + ' / ' + N + (STOP ? ' (target ' + perlu + ')' : '');
+    tr.appendChild(th);
+    [qBad, nBad, oBad, pickBad, nextBad, tBad].forEach(function (v) { tr.appendChild(cell(v)); });
+    c.querySelector('tbody').appendChild(tr);
+
+    var log = c.querySelector('.log');
+    if (detail.length) {
+      log.textContent = detail.map(function (s) { return '· ' + s; }).join('\n');
+    } else if (!targetOk) {
+      log.textContent = '· nilai ' + nilai + ' di bawah target ' + TARGET;
+    } else {
+      log.textContent = '· tidak ada anomali' + (STOP ? ' — target tercapai di soal ' + hasil.terisi : '');
+    }
+
+    setNilai(n, nilai);
+    setBadge(n, ok ? 'ok' : 'bad', ok ? 'pass' : 'fail');
+    setProgress(n, 100);
+    c.classList.add('done');
+    f.remove();
+    return { ok: ok, dt: dt, nilai: nilai, mekanikOk: mekanikOk, targetOk: targetOk };
+  }
+
+  function resetView() {
+    document.getElementById('pass').textContent = '–';
+    document.getElementById('avg').textContent = '–';
+    document.getElementById('total').textContent = '–';
+    document.getElementById('footdot').className = 'dot';
+    document.getElementById('foot').textContent = 'siap dijalankan';
+  }
+
+  async function runAll() {
+    if (running) return;
+    readControls();
+    running = true;
+    document.getElementById('run').disabled = true;
+    resetView();
+    buildCards();
+    elFrames.textContent = '';
+
+    var okCount = 0, seconds = 0, nilaiSum = 0;
+    for (var j = 0; j < SIZES.length; j++) {
+      document.getElementById('foot').textContent = 'menjalankan ' + SIZES[j] + ' soal…';
+      var res = await testOne(SIZES[j]);
+      if (res.ok) okCount++;
+      seconds += res.dt;
+      nilaiSum += res.nilai;
+      document.getElementById('pass').textContent = okCount;
+      document.getElementById('avg').textContent = Math.round(nilaiSum / (j + 1));
+      document.getElementById('total').textContent = seconds.toFixed(1) + 's';
+    }
+
+    var allOk = okCount === SIZES.length;
+    document.getElementById('footdot').className = 'dot ' + (allOk ? 'ok' : 'bad');
+    document.getElementById('foot').textContent = allOk
+      ? 'solver lolos ' + SIZES.length + ' ujian (' + (STOP ? 'target ' + TARGET : 'semua soal') + ') — lanjut tes di perangkat'
+      : (SIZES.length - okCount) + ' ujian gagal — lihat baris merah lalu perbaiki selector di JcAiSolver.java';
+    window.__hasil = {
+      pass: okCount, total: SIZES.length, seconds: seconds,
+      avgNilai: Math.round(nilaiSum / SIZES.length), target: TARGET, diff: DIFF
+    };
+    running = false;
+    document.getElementById('run').disabled = false;
+  }
+
+  buildCards();
+  document.getElementById('run').addEventListener('click', runAll);
+  document.getElementById('target').addEventListener('change', function () {
+    this.value = clampTarget(this.value);
+  });
+  runAll();
+})();
+</script>
+</body>
+</html>

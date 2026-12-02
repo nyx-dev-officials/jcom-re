@@ -1,0 +1,25 @@
+# scratch / generated
+.freebuff/
+.cloud-attachments/
+.test/
+apk-extract/
+splits/
+tools/*.tmp
+
+# huge decompiled reference trees (regenerate with APKEditor, see docs/03-build.md)
+build/src/
+build/jc-classes/smali/
+build/install-final.sh.orig
+
+# old builds
+build/jcom-patched-signed.apk
+build/*.idsig
+
+# build intermediates
+build/jc-ai/cls/
+build/jc-ai/dex/
+test/fake-ujian/__pycache__/
+
+# OS
+Thumbs.db
+.DS_Store

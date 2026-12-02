@@ -1,0 +1,65 @@
+# AGENTS.md — how to work in this repo
+
+This file is the entry point for any AI agent (or human) picking this project up cold.
+Read it fully before touching a file.
+
+## What this repo is
+
+A reverse-engineered, rebuilt **JCom Droid Sekolah** Android app plus a set of AI-exam
+test tools. It is not official software. It contains:
+
+- `jcom-original.apk` — untouched Play-signed original, reference only
+- `build/*.apk` — rebuilt, self-signed variants (see `docs/02-branches.md`)
+- `build/jc-ai/` — source + build scripts for the AI solver added on top
+- `test/fake-ujian/` — a fake CBT web page used to test the solver offline
+- `docs/` — the documentation set you are reading
+- `NOTES/` — raw historical working notes (author's lab notebook; may be stale)
+
+## The five-minute orientation
+
+1. `docs/00-overview.md` — what the app is, screens, stack
+2. `docs/01-original-app.md` — manifest + anti-cheat in the original
+3. `docs/02-branches.md` — which APK is which, what each changes
+4. `docs/03-build.md` — how to recreate the decompiled tree and build/sign
+5. `docs/04-testing.md` — how to test (mechanics vs AI accuracy — read the warning)
+6. `docs/05-ai-solver.md` — the solver internals, request shape, selector fixes
+7. `docs/06-verification.md` — what is actually verified, checksums, open items
+
+## Hard rules
+
+- **Never repack `jcom-original.apk`.** It is PairIP-protected and Play-signed. Build from a
+  decompiled project instead.
+- **Verify dex contents, not APK byte size.** Different builds have produced identical sizes.
+- **`solver.js` is generated.** After any edit to `JS_BACA` / `JS_PILIH` / `JS_NEXT` / `JS_NOMOR`
+  in `build/jc-ai/JcAiSolver.java`, run `python test/fake-ujian/extract_js.py`.
+- **Do not confuse the two test types.** `run-tests.html` measures mechanics; it answers from
+  the bank key, not from a model. Only `ai_probe.py` measures AI accuracy. See `docs/04-testing.md`.
+- **Check the background shell.** Long builds (APKEditor, dexdump) must run in the background and
+  be confirmed by timestamp + `apksigner verify`, not by assuming success.
+- Git Bash only: `C:\Program Files\Git\bin\bash.exe`. Plain `bash` may lack `$TEMP`.
+
+## Secrets in this repo
+
+This repo publishes, on purpose (for 1:1 reproducibility):
+
+- an **OpenRouter API key** hard-coded in `build/jc-ai/JcAiSolver.java` (`KUNCI`) and inside the
+  shipped APK. Revoke it at https://openrouter.ai/keys before any real deployment.
+- the **keystore** `build/jcom-rebuild.keystore` and its password `jcomre2026`.
+- the exit/activation codes `152298` (exit / activation) and `11`–`16` (v2 actions).
+
+## Current state (2026-12-02)
+
+- v1-ai and fake-exam builds compile and pass static verification.
+- The fake-exam APK has **not** been run on a physical device (no phone connected).
+- The OpenRouter free tier hit its daily cap (`429 free-models-per-day`), so live accuracy is
+  currently unmeasured. See `docs/06-verification.md` for the last good numbers.
+- The shipped v2 APK still has manifest leftovers (dead `Nyonteks`/`NewService` entries, kiosk
+  permissions, PairIP application class). Intent vs reality is documented in `docs/02-branches.md`.
+
+## Where to continue
+
+Open items are at the end of `docs/06-verification.md`. The top three:
+
+1. Install and run the fake-exam APK on a device; confirm the AI pill opens with `11` and solves.
+2. Wait for the OpenRouter quota reset (or use a paid key) and rerun `ai_probe.py` on the HOTS set.
+3. Clean the v2 manifest leftovers, then rebuild and re-verify `jcom-final-signed.apk`.
