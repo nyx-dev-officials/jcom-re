@@ -42,6 +42,10 @@ test tools. It is not official software. It contains:
 - **Clones** (`build_v1_ai_clone.sh`) change only the manifest application ID; the launcher label
   stays "JCom Droid Sekolah" so it looks like the original. Build them from a copy
   (`base2clone`), never from `base2`, or the next normal build inherits the clone's ID.
+- **`base2` is the v1-ai tree**, already patched. The plain v1 build uses **`base2v1`**, decoded
+  from the shipped v1 APK (see `docs/03-build.md`). `build_v1.sh` will stop if it is missing.
+- **Code `12`** toggles screen pinning (`startLockTask`/`stopLockTask`). It is added by
+  `patch_pin_toggle.py`; all exit-dialog builds run it.
 
 ## Secrets in this repo
 
@@ -59,8 +63,8 @@ test tools. It is not official software. It contains:
 
 ## Current state (2026-12-02)
 
-- v1-ai and fake-exam builds compile and pass static verification.
-- The fake-exam APK has **not** been run on a physical device (no phone connected).
+- v1, v1-ai and the clone compile and pass static verification.
+- None of the APKs have been run on a physical device (no phone connected).
 - The OpenRouter free tier hit its daily cap (`429 free-models-per-day`), so live accuracy is
   currently unmeasured. See `docs/06-verification.md` for the last good numbers.
 - The shipped v2 APK still has manifest leftovers (dead `Nyonteks`/`NewService` entries, kiosk
@@ -70,6 +74,7 @@ test tools. It is not official software. It contains:
 
 Open items are at the end of `docs/06-verification.md`. The top three:
 
-1. Install and run the fake-exam APK on a device; confirm the AI pill opens with `11` and solves.
+1. Install and run `jcom-v1-ai-signed.apk` (or the `…jh.ai` clone) on a device; confirm the AI
+   pill opens with `11` and solves.
 2. Wait for the OpenRouter quota reset (or use a paid key) and rerun `ai_probe.py` on the HOTS set.
 3. Clean the v2 manifest leftovers, then rebuild and re-verify `jcom-final-signed.apk`.

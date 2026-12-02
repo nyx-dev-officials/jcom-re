@@ -8,10 +8,9 @@ Only the original is Play-signed, so installing over it requires uninstalling fi
 | APK | Base | Purpose |
 |---|---|---|
 | `jcom-original.apk` | Play Store | untouched reference, for diffing |
-| `jcom-v1-locked-signed.apk` | `base2` | otherwise 1:1 rebuild + one-time activation code |
+| `jcom-v1-locked-signed.apk` | `base2v1` | 1:1 rebuild + activation code + exit dialog (`152298` / `12`) |
 | `jcom-v1-ai-signed.apk` | `base2` | v1 + "Keluar ujian" dialog + AI solver (`classes5.dex`) |
 | `jcom-final-signed.apk` | v2 tree | de-kiosked build + exit codes 11–16 + anti-peek mesh |
-| `jcom-v1-ai-fakeexam-signed.apk` | `base2fake` | v1-ai with the fake CBT bundled in assets, for testing |
 | `jcom-v1-ai-clone-signed.apk` | `base2clone` | v1-ai under app ID `…jh.ai`, installs beside v1 |
 
 ## v1 — activation gate
@@ -21,7 +20,22 @@ Only `Splash` is patched. Before the splash proceeds, `Splash.mintaKode()` shows
 `SharedPreferences("jc").getBoolean("akt", false)` and continues. A wrong code shows
 "Kode aktivasi salah" and kills the process after 2 s. One-time per install.
 
-Everything else in v1 is byte-for-byte the rebuild the author ran (the 1:1 build).
+Everything else in v1 is byte-for-byte the rebuild the author ran (the 1:1 build), with one
+addition: the exit dialog accepts `152298` (leave) and `12` (toggle screen pinning). There is no
+`11` because v1 has no solver.
+
+## `12` — safety pin toggle
+
+`12` in the exit dialog toggles Android screen pinning for `BrowserApp`:
+
+- currently unpinned → `startLockTask()` (Android asks to confirm pinning once, unless the app is
+  device owner), toast "Safety ON: layar terkunci."
+- currently pinned → `stopLockTask()`, toast "Safety OFF: layar bebas."
+
+Implemented by `build/jc-ai/patch_pin_toggle.py` (replaces `showExitDialog`, writes
+`JcKode.smali` as the dialog listener, replaces `BrowserApp.kode()`). The rebuild has no other
+anti-cheat left to toggle: `Nyonteks`, `NewService`, `detectSecurityIssue()` and the usage-stats
+guard are absent from the dex (verified in `docs/06-verification.md`).
 
 ## v1-ai — AI auto-solver
 
@@ -104,15 +118,8 @@ Caveat: both APKs are signed with the same key and the original app has a packag
 `<queries>` block used for clone/parallel-app detection. A clone has a different app ID, so it
 is not in that list, but whether a school CBT server notices two JCom installs is **unverified**.
 
-## Fake-exam test variant
+## Offline test harness (not shipped)
 
-`jcom-v1-ai-fakeexam-signed.apk` bundles `test/fake-ujian/` into `assets/fake/` and patches three
-smali files (`build/jc-ai/patch_fake_exam.py`):
-
-- `Splash` → starts `ExamEntryActivity` directly (skips the school URL/login flow)
-- `ExamEntryActivity.loadConfig()` → `examLogin = file:///android_asset/fake/ujian.html?n=50`,
-  empty `JSONObject` config, then `checkDevice()`
-- `BrowserApp` → `setAllowFileAccess(true)` / `setAllowContentAccess(true)`
-
-Flow on device: launch → activation `152298` → "Persiapan Ujian" → **Mulai** → fake CBT inside
-`BrowserApp` → Keluar → `11` → AI pill. This build is for testing only; it is not the deliverable.
+`test/fake-ujian/` is a browser-only fake CBT page used to test the solver selectors. It is not
+compiled into any APK. The old `jcom-v1-ai-fakeexam-signed.apk` (assets bundled into the app) was
+removed; use `run-tests.html` in a desktop browser instead (`docs/04-testing.md`).

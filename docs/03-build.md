@@ -24,8 +24,17 @@ java -jar apkeditor.jar d -i <the 1:1 v1 apk>    -o base2
 java -jar apkeditor.jar d -i /c/Users/bian/jcom-re/build/jcom-final-signed.apk -o build
 ```
 
-`ref0` is ground truth for "what the original did". `base2` is the v1 project (only `Splash`
-patched). `build` is the v2 project.
+`ref0` is ground truth for "what the original did". `build` is the v2 project.
+
+For v1 the editable tree is **`base2v1`**, decoded from the shipped v1 APK:
+
+```bash
+java -jar apkeditor.jar d -i /c/Users/bian/jcom-re/build/jcom-v1-locked-signed.apk -o base2v1
+```
+
+`base2` is the **v1-ai** tree. It already contains the AI patch (it was patched in place), so do
+not use it for the plain v1 build. If `base2v1` is missing, rebuild the v1 APK with
+`java -jar apkeditor.jar d …` as above first.
 
 To rebuild v2 from scratch you must also re-apply the v2 patches. They are not shipped as a
 single script; the historical passes are listed in `NOTES/04-handover-rebuild.md` §6. The nine
@@ -62,11 +71,11 @@ java -cp "$SDK/build-tools/36.0.0/lib/d8.jar" com.android.tools.r8.D8 \
 ## Canonical builds
 
 ```bash
+# plain v1 (activation + exit dialog + 12 safety toggle) — needs base2v1
+bash build/jc-ai/build_v1.sh
+
 # v1-ai
 bash build/jc-ai/build_v1_ai.sh
-
-# v1-ai + bundled fake CBT
-bash build/jc-ai/build_fake_exam.sh
 
 # v1-ai as a second app (own application id, installs beside v1)
 bash build/jc-ai/build_v1_ai_clone.sh
@@ -112,4 +121,3 @@ The Play-signed original cannot be updated over. `adb install-multiple` with
 - Do not `os.walk` the whole `build/smali` tree; scan
   `build/smali/classes3/com/jcomdroid_universal/jh` (~310 files) only.
 - Background shells may die between steps. Check the signed file's timestamp and `apksigner verify`.
-- APKEditor needs an `assets/` directory to exist when you add assets; the fake-exam script creates it.

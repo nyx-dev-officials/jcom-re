@@ -32,6 +32,9 @@ python "$REPO/build/jc-ai/patch_clone_manifest.py" "$DST" "$NEWID" "JCom Droid S
 echo "== 3b. no activation dialog (match the original's first run) =="
 python "$REPO/build/jc-ai/patch_clone_no_activation.py" "$DST"
 
+echo "== 3c. exit dialog + 12 safety toggle =="
+python "$REPO/build/jc-ai/patch_pin_toggle.py" "$DST"
+
 echo "== 4. compile module -> classes5.dex =="
 cd "$REPO/build/jc-ai"
 rm -rf cls dex; mkdir -p cls dex

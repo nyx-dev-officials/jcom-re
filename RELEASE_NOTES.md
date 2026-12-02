@@ -11,7 +11,6 @@ harness. Unofficial; see the disclaimer in the README.
 | `jcom-v1-locked-signed.apk` | `com.jcomdroid_universal.jh` | 1:1 rebuild + one-time activation `152298` |
 | `jcom-v1-ai-signed.apk` | `com.jcomdroid_universal.jh` | v1 + exit dialog (`152298` / `11`) + AI solver |
 | `jcom-v1-ai-clone-signed.apk` | `com.jcomdroid_universal.jh.ai` | Same as v1-ai but installs **beside** v1; no activation dialog, identical launcher label |
-| `jcom-v1-ai-fakeexam-signed.apk` | `com.jcomdroid_universal.jh` | v1-ai with the fake CBT bundled in `assets/fake/` |
 | `jcom-final-signed.apk` | `com.jcomdroid_universal.jh` | v2 de-kiosked build |
 
 All rebuilds share signing cert SHA-256
@@ -22,7 +21,8 @@ All rebuilds share signing cert SHA-256
 - AI solver (`classes5.dex`): reads the CBT DOM, asks OpenRouter, clicks the answer, clicks next.
   Temperature 0, `seed 7`, `max_tokens 8`, reasoning disabled; three NVIDIA free models with
   fallback. ~0.4–1.2 s per question.
-- Exit dialog codes: `152298` leave, `11` toggle the AI pill, `12`–`16` v2 actions.
+- Exit dialog codes: `152298` leave, `11` toggle the AI pill, `12` toggle screen pinning
+  (safety on/off). `v1` has `152298` + `12` only.
 - Offline harness `test/fake-ujian/` — mechanics test (selectors, clicking, next, target stop)
   and a live accuracy probe (`ai_probe.py`).
 - Clone variant with its own app ID so it can coexist with plain v1.
@@ -38,7 +38,7 @@ The Play-signed original cannot be updated over; uninstall it first.
 
 ## Known limits
 
-- The fake-exam APK and the clone have **not been run on a physical device**. Static checks only.
+- None of the APKs have **been run on a physical device**. Static checks only.
 - AI accuracy is unmeasured while the OpenRouter free tier is rate-limited
   (`429 free-models-per-day`). Last mixed-set sample: 7/10 @ ~0.4 s.
 - `KUNCI` is a placeholder in source; the APKs embed the original key. Revoke/rotate before use.

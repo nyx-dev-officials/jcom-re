@@ -14,7 +14,6 @@ jcom-original.apk                  Play-signed original (reference, never repack
 build/
   jcom-v1-locked-signed.apk        1:1 rebuild + activation code 152298
   jcom-v1-ai-signed.apk            v1 + "Keluar ujian" dialog + AI solver
-  jcom-v1-ai-fakeexam-signed.apk   v1-ai with a fake CBT bundled (for testing)
   jcom-final-signed.apk            de-kiosked v2 build
   jc-ai/                           solver source + build scripts
   jc-classes/                      v2 anti-peek mesh source
@@ -57,11 +56,14 @@ python test/fake-ujian/ai_probe.py 10 sulit
 ## Build
 
 ```bash
+# plain v1 (needs the base2v1 tree, see docs/03-build.md)
+bash build/jc-ai/build_v1.sh
+
 # v1 + AI solver
 bash build/jc-ai/build_v1_ai.sh
 
-# v1 + AI solver + fake CBT bundled
-bash build/jc-ai/build_fake_exam.sh
+# v1-ai as a second app beside v1
+bash build/jc-ai/build_v1_ai_clone.sh
 ```
 
 Details, toolchain versions and the v2 hand build are in [`docs/03-build.md`](docs/03-build.md).

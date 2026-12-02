@@ -19,6 +19,9 @@ java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 \
      --lib "$AJ" --output dex cls/com/jcomdroid_universal/jh/*.class
 ls -l dex/classes.dex
 
+echo "== 1b. exit dialog + 12 safety toggle =="
+python "$REPO/build/jc-ai/patch_pin_toggle.py" "$WORK/base2"
+
 echo "== 2. APKEditor build =="
 cd "$WORK"
 java -jar apkeditor.jar b -i base2 -o out/v1ai-unsigned.apk -f 2>&1 | tail -5

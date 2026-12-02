@@ -17,8 +17,15 @@ Type in the "Keluar ujian" dialog:
 | Code | Action |
 |---|---|
 | `11` | toggle the floating AI pill (open ⇄ close + reset) |
+| `12` | toggle the safety pin: `startLockTask()` ⇄ `stopLockTask()`, with a toast |
 | `152298` | real exit (`performHardExit`) |
 | other | toast "Kode salah. Hubungi pengawas untuk keluar." |
+
+`12` is present in `v1-ai` and the clone. `v1` (the activation build) has
+the same dialog with `12` and `152298` but no `11` (no solver). Screen pinning without
+device-owner provisioning triggers Android's own confirmation dialog the first time; after that
+the app is pinned until `12` is typed again. The dialog listener is `JcKode.smali`, the toggle is
+`BrowserApp.kode()`, both written by `build/jc-ai/patch_pin_toggle.py`.
 
 `BrowserApp.onDestroy` calls `JcAiSolver.lepas()` so the pill never survives the exam.
 

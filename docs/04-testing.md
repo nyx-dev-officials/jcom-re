@@ -67,9 +67,9 @@ models on 10 mixed questions: `nemotron-3.5-super-vl` 7/10 @ 0.4 s,
 
 ## On-device test
 
-Use the fake-exam build (`02-branches.md`): it loads the bundled page, so no school server is
-needed. Install, launch, enter `152298`, press **Mulai**, wait for the CBT page, then
-Keluar → `11` for the AI pill.
+Install `build/jcom-v1-ai-signed.apk` (or the `…jh.ai` clone). Enter the school URL, log in,
+open the exam, press **Mulai**, then use `Keluar ujian` → `11` for the AI pill and `12` for the
+safety pin.
 
-This build was compiled and statically verified, but **not** run on a device: no phone was
-connected during the 2026-12-02 session. The on-device path is the top open item.
+A device is required; there is no bundled offline page any more. None of the APKs have been run
+on a phone: no device was connected during the 2026-12-02 session. That is the top open item.
