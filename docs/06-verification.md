@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,653,635 | `c4900b924cc6e55208550d6c6fef8022` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,653,635 | `b2f40df3e5988f41c764e30091289cb3` |
+| `build/jcom-v1-ai-signed.apk` | 32,653,635 | `0e346fb7d0c931c2752fbbe71ca86510` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,653,635 | `f4ae88af83f650dc6c303f28e22163e0` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -32,6 +32,9 @@ All rebuilds are signed with cert SHA-256
 | Gemini provider compiled in | dex scan | `generativelanguage.googleapis.com`, `thinkingBudget`, `gemini-2.5-flash` present |
 | chat panel compiled in | dex scan | `Tanya AI`, `Mengetik`, `Kirim` string constants present |
 | key baked into v1-ai/clone | dex scan | live `AQ.` Gemini key and `sk-or-v1-…` present in `classes5.dex` (source keeps placeholders) |
+| single-answer enforced | dexdump + offline parser test | `satuHuruf` present; `A,C,D`→`A`, `ACD`→`A`, `Jawaban: C …`→`C`, empty→fail |
+| single-answer prompt in dex | dex scan | "exactly ONE correct option" present |
+| accuracy on `test/pilihan/` | `probe.py` | **not measured** — Gemini 429 quota, OpenRouter 429 free-models-per-day |
 | Gemini PGK accuracy | `probe_gemini.py`, 20 questions | 16/20 exact, 3 partial, avg 1.7 s (`gemini-3.5-flash-lite`) |
 | Gemini 2.5 models retired | `models` list + 404 | must not be used as the primary |
 | audit pass (2nd call) | same probe, `app` mode | 15/20 — worse than one pass, default off |

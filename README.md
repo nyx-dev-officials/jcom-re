@@ -18,7 +18,8 @@ build/
   jc-classes/                      v2 anti-peek mesh source
   jcom-rebuild.keystore            signing key (pass jcomre2026)
 test/fake-ujian/                   fake CBT page + solver test harness
-test/ekonomi/                      20 soal PGK + live accuracy runner (html + python)
+test/ekonomi/                      20 soan PGK + live accuracy runner (html + python)
+test/pilihan/                      25 soal single-answer + probe.py (matches the real exam)
 docs/                              documentation set (start here)
 NOTES/                             raw historical working notes
 ```

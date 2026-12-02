@@ -72,13 +72,13 @@ public final class JcAiSolver {
     private static final String TITLE = "JCOM v1";
 
     /**
-     * Answers directly: letters only, nothing else. Pilihan ganda kompleks (PGK) has more than
-     * one correct option, so the model returns a letter set when several are correct.
+     * One correct option only: the exam is pilihan ganda biasa, A-E. The model must answer with
+     * a single letter and nothing else, so no explanation text can leak into the parser.
      */
-    private static final String SISTEM = "You are an Indonesian SMA exam solver. Answer directly "
-            + "with the correct option letters and nothing else. One correct option: one letter, "
-            + "e.g. B. Several correct options (PGK): all of them, comma separated, ascending, "
-            + "e.g. A,C,D. No explanation, no restating the question, no words.";
+    private static final String SISTEM = "You are an Indonesian SMA exam solver. The question has "
+            + "exactly ONE correct option. Reply with exactly one uppercase letter A, B, C, D or E "
+            + "and nothing else: no second letter, no punctuation, no explanation, no restating "
+            + "the question.";
 
     /** Second pass: re-read the question and audit the proposed answer. */
     private static final String SISTEM_VERIF = "You are a meticulous Indonesian exam checker. "
@@ -753,10 +753,9 @@ public final class JcAiSolver {
 
     // ----------------------------------------------------------------- chat
 
-    private static final String SISTEM_CHAT = "Jawab langsung dan singkat, bahasa Indonesia, "
-            + "maksimal 2 kalimat. Kalau yang dikirim soal pilihan ganda, tulis huruf jawabannya "
-            + "dulu (mis. B, atau A,C,D kalau benar lebih dari satu), baru satu kalimat alasan. "
-            + "Tanpa basa-basi, tanpa mengulang soal.";
+    private static final String SISTEM_CHAT = "Jawab langsung dan singkat, bahasa Indonesia. "
+            + "Kalau yang dikirim soal pilihan ganda, tulis satu huruf jawaban dulu (A-E), baru "
+            + "paling banyak satu kalimat alasan. Tanpa basa-basi, tanpa mengulang soal.";
 
     /** Last few turns, "Siswa: ..." / "AI: ...". Kept in memory only. */
     private static final List<String> RIWAYAT = new ArrayList<String>();
@@ -859,7 +858,7 @@ public final class JcAiSolver {
         }
         if (RIWAYAT.isEmpty()) {
             gelembung(isi, "Tanya materi, atau tempel soal pilihan ganda. "
-                    + "Jawaban bisa lebih dari satu (A-E).", false, d);
+                    + "Satu jawaban benar (A-E).", false, d);
         }
 
         chatDlg = dlg;
@@ -1011,7 +1010,7 @@ public final class JcAiSolver {
                 final String papan = teks.trim();
                 salinPapan(papan);
                 final String prompt = "Ini semua soal di halaman ujian. Jawab semuanya: nomor lalu "
-                        + "huruf jawaban yang benar (A-E, boleh lebih dari satu), satu baris per "
+                        + "huruf jawaban yang benar (A-E), satu baris per "
                         + "soal, tanpa penjelasan.\n\n" + papan;
                 UI.post(new Runnable() {
                     public void run() {
@@ -1417,11 +1416,23 @@ public final class JcAiSolver {
     }
 
     private static String panggil(String sistem, String prompt, int maxTok) throws Exception {
-        String h = semuaHuruf(panggilTeks(sistem, prompt, maxTok));
+        String h = satuHuruf(panggilTeks(sistem, prompt, maxTok));
         if (h == null || h.length() == 0) {
             throw new Pindah("no letter");
         }
         return h;
+    }
+
+    /**
+     * One letter only. The exam is pilihan ganda biasa (one correct option), so even if the model
+     * answers A,C,D we click only the first letter it put before any punctuation.
+     */
+    private static String satuHuruf(String c) {
+        String s = semuaHuruf(c);
+        if (s == null || s.length() == 0) {
+            return null;
+        }
+        return String.valueOf(s.charAt(0));
     }
 
     private static String sekali(String key, String sistem, String prompt, int maxTok)

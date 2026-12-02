@@ -30,7 +30,8 @@ All rebuilds share signing cert SHA-256
 - Two providers, picked by key prefix: `AQ.…` / `AIza…` Gemini free tier (own Google account, no
   card), `sk-or-…` OpenRouter. The AI builds ship with both keys baked in, so nothing has to be
   typed.
-- Measured accuracy: 16/20 exact on the 20-question PGK set in `test/ekonomi/`, avg 1.7 s.
+- Measured accuracy: 16/20 on the old PGK set. The exam is actually single-answer now; the new
+  25-question single-answer set (`test/pilihan/`) is not yet measured (free quota ran out).
 - Exit dialog codes: `152298` leave, `11` open the AI pill, `12` toggle screen pinning
   (safety on/off). `v1` has `152298` + `12` only.
 - Offline harness `test/fake-ujian/` — mechanics test (selectors, clicking, next, target stop)

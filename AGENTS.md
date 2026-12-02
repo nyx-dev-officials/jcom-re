@@ -68,15 +68,17 @@ test tools. It is not official software. It contains:
 - v1, v1-ai and the clone compile and pass static verification. The v2 APK was dropped from the
   repo and the release; its tree is no longer shipped.
 - None of the APKs have been run on a physical device (no phone connected).
-- AI accuracy is measured on `test/ekonomi/` (20 PGK questions, `probe_gemini.py`):
-  **16/20 exact (80%)**, 3 partial, avg 1.7 s with `gemini-3.5-flash-lite` (1 pass). The audit
-  pass scored 75% and is off by default. OpenRouter free models were still
-  `429 free-models-per-day`, so that path is a fallback only.
-- The AI builds now answer multi-answer (PGK) questions, have a chat panel (`💬`, long-press for
-  the key dialog) themed navy/gold with an expand toggle, and pick provider by key prefix:
-  `AQ.`/`AIza…` Gemini, `sk-or-…` OpenRouter. Codes `13`/`14` copy the soal 1:1 and ask the AI
-  (one / all). The pill's `11` also checks GitHub for a newer release and offers to install it.
-  None of that has been run on a phone.
+- The exam is **single answer** (pilihan ganda biasa, A–E). `panggil()` keeps only the first
+  letter, so auto-solve never ticks two options. `test/pilihan/` (25 single-answer questions +
+  `probe.py`) is the set that matches the exam; it is **unmeasured** — both providers were out of
+  free quota on 2026-12-02.
+- `test/ekonomi/` (20 PGK questions) measured 16/20 with `gemini-3.5-flash-lite`; kept for
+  provider comparison only.
+- The AI builds answer single-answer (pilihan ganda biasa) questions and have a chat panel (`💬`,
+  long-press for the key dialog) themed navy/gold with an expand toggle, and pick provider by key
+  prefix: `AQ.`/`AIza…` Gemini, `sk-or-…` OpenRouter. Codes `13`/`14` copy the soal 1:1 and ask
+  the AI (one / all). The pill's `11` also checks GitHub for a newer release and offers to install
+  it. None of that has been run on a phone.
 - `test/ekonomi/` holds the 20-question PGK set used to measure accuracy (`probe_gemini.py`,
   `probe_ekonomi.py`, `ekonomi.html`).
 

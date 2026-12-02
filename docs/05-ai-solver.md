@@ -114,12 +114,12 @@ party apps, and the API rejects a plain Google account token. Each user makes a 
 
 ### Prompts
 
-`SISTEM` is a direct-answer prompt: letters only, one (`B`) or a set (`A,C,D`), no words, no
-restating the question — token cap is 12 either way. `SISTEM_VERIF` (second pass) re-reads the
-question with the proposed answer and returns the audited set; it is **off by default**
-(`jc_ai → verif`): it measured 75% vs 80% on the PGK set and costs an extra request per question.
-`SISTEM_CHAT` answers in at most two sentences and starts with the answer letter for multiple
-choice; the chat cap is 220 tokens, 800 for code `14`.
+`SISTEM` is a single-answer prompt: exactly one letter `A`–`E`, nothing else, token cap 12. The
+exam is pilihan ganda biasa (one correct option), so `panggil()` runs every reply through
+`satuHuruf()`, which keeps only the first letter of `semuaHuruf()`. If the model still returns
+`A,C,D`, the first letter is clicked — the app never ticks more than one option in auto-solve.
+`SISTEM_VERIF` (second pass) is **off by default** (`jc_ai → verif`). `SISTEM_CHAT` answers with
+the answer letter first, at most one sentence of reason; chat cap 220 tokens, 800 for code `14`.
 
 Two keys are baked into the shipped builds (Gemini first, then OpenRouter), and the app rotates on
 `429 / 401 / 402 / 403`, so a dead provider falls through to the other.
@@ -182,14 +182,16 @@ If a different CBT theme is used, the two places to adjust are `JS_BACA` (option
 
 ## Honest limits
 
-- Accuracy on the 20-question ekonomi PGK set (`test/ekonomi/`), measured 2026-12-02 with
-  `gemini-3.5-flash-lite`: **16/20 exact (80%)**, 3 answers a correct-but-incomplete subset, 1
-  request failed on quota. Single pass, ~1.7 s average.
-- The misses are under-selection, so an exam that requires every correct option still marks those
-  three wrong. Union-of-two-samples is the obvious next experiment.
+- The real exam is **single answer** (pilihan ganda biasa). `test/pilihan/` holds 25 such
+  questions and `probe.py` asks them exactly the way the app now does (one letter, cap 12).
+  **Not measured yet**: both providers were out of quota on 2026-12-02 — Gemini returned 429
+  `quota exceeded`, OpenRouter `429 free-models-per-day`. The parsing rule was checked offline
+  (`B`, `B.`, `Jawaban: C karena…`, `A,C,D` → `A`, `ACD` → `A`, empty → fail).
+- The older `test/ekonomi/` 20-question PGK set measured 16/20 with `gemini-3.5-flash-lite`;
+  it no longer matches the exam shape and is kept only for provider comparison.
 - Free-tier quota: Gemini ~250 requests/day per key, OpenRouter with 0 credits a few dozen. The
   pill shows `Error` when both run out.
 - The chat and the Gemini path are compiled and dex-verified, and the Gemini request shape was
   exercised from the host probe — but the **APK itself** has not been run on a phone.
-- The solver reads text only; an image-only question cannot be answered. Image input is not
-  implemented, and `13` (screenshot) is not in the build.
+- The solver reads text only; an image-only question cannot be answered. Code `13` sends the soal
+  text, not a screenshot. Image input is not implemented.
