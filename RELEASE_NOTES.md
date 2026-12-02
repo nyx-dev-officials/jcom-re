@@ -24,6 +24,8 @@ All rebuilds share signing cert SHA-256
   the material or paste a question. Long-press `💬` to change the API key.
 - Codes `13` / `14` in the "Keluar ujian" dialog: copy the current soal (question + A-E, 1:1) and
   ask the AI in one step / copy every soal on the page and ask for all answers.
+- Save every answer: one row per answered question (`time | Qn | letter | latency`) in
+  `jc_answers.txt`, long-press the dot to read or clear it.
 - Update checker: opening the pill asks GitHub for the latest release and offers to download and
   install it (system installer prompt, `REQUEST_INSTALL_PACKAGES`). The downloaded APK must be
   signed with our certificate or it is refused. `build/jc-ai/release.sh v<code>` does the whole

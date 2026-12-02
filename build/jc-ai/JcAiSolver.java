@@ -125,6 +125,7 @@ public final class JcAiSolver {
 
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final Random ACAK = new Random();
+    private static final String LOGFILE = "jc_answers.txt";
 
     private static Activity akt;
     private static WebView web;
@@ -141,6 +142,7 @@ public final class JcAiSolver {
     private static boolean terbuka;
 
     private static int nomor;
+    private static long mulaiTanya;
     private static int total;
     private static int dijawab;
     private static int poin = 2;
@@ -202,6 +204,12 @@ public final class JcAiSolver {
         root.setElevation(px(d, 10));
 
         titik = new View(a);
+        titik.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) {
+                lihatLog();
+                return true;
+            }
+        });
         LinearLayout.LayoutParams lpDot = new LinearLayout.LayoutParams(px(d, 9), px(d, 9));
         lpDot.rightMargin = px(d, 8);
         titik.setLayoutParams(lpDot);
@@ -1267,8 +1275,66 @@ public final class JcAiSolver {
         return s;
     }
 
+    /** One line per answered question: time | Qn | letters | latency. */
+    private static void catat(int n, String huruf) {
+        if (akt == null) {
+            return;
+        }
+        long ms = mulaiTanya > 0 ? System.currentTimeMillis() - mulaiTanya : 0;
+        String jam = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+                .format(new java.util.Date());
+        String baris = jam + " | Q" + n + " | " + huruf + " | " + ms + "ms\n";
+        try {
+            java.io.FileOutputStream f = akt.openFileOutput(LOGFILE, Context.MODE_APPEND);
+            f.write(baris.getBytes("UTF-8"));
+            f.close();
+        } catch (Throwable t) {
+            // logging is best-effort
+        }
+    }
+
+    /** Long-press the dot: show (or clear) the saved answers. */
+    private static void lihatLog() {
+        if (akt == null) {
+            return;
+        }
+        String isi = "";
+        try {
+            java.io.FileInputStream f = akt.openFileInput(LOGFILE);
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int r;
+            while ((r = f.read(buf)) > 0) {
+                b.write(buf, 0, r);
+            }
+            f.close();
+            isi = new String(b.toByteArray(), "UTF-8").trim();
+        } catch (Throwable t) {
+            isi = "";
+        }
+        final String teks = isi;
+        AlertDialog.Builder b = new AlertDialog.Builder(akt)
+                .setTitle("Jawaban tersimpan")
+                .setMessage(teks.length() == 0 ? "Belum ada jawaban tersimpan." : teks)
+                .setPositiveButton("Tutup", null);
+        if (teks.length() > 0) {
+            b.setNeutralButton("Hapus", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        akt.deleteFile(LOGFILE);
+                        atur("Log dihapus", KUNING);
+                    } catch (Throwable t) {
+                        // ignore
+                    }
+                }
+            });
+        }
+        b.show();
+    }
+
     private static void tanya(final int g) {
         final String prompt = susun(soal, opsi);
+        mulaiTanya = System.currentTimeMillis();
         pekerja = new Thread(new Runnable() {
             public void run() {
                 String hasil;
@@ -1319,6 +1385,7 @@ public final class JcAiSolver {
         }
         dijawab++;
         atur(posisi() + " " + ok, HIJAU);
+        catat(nomor, ok.toString());
         final int tunda = 400 + ACAK.nextInt(250);
         UI.postDelayed(new Runnable() {
             public void run() {

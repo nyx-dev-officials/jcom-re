@@ -92,6 +92,8 @@ test tools. It is not official software. It contains:
   it. None of that has been run on a phone.
 - `test/ekonomi/` holds the 20-question PGK set used to measure accuracy (`probe_gemini.py`,
   `probe_ekonomi.py`, `ekonomi.html`).
+- Each answered question is logged to `filesDir/jc_answers.txt` (`time | Qn | letter | ms`);
+  long-press the pill's dot to read or clear it.
 
 ## Where to continue
 

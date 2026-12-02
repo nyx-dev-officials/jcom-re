@@ -46,8 +46,12 @@ Draggable, clamped to the screen.
   opens the key dialog, so a Gemini key can be added even though OpenRouter is baked in.
 - `13` (exit dialog) copies the current soal 1:1 and sends it to the chat automatically; `14`
   copies every soal block on the page and asks for all answers in one message (larger token cap).
+- **Long-press the dot** shows "Jawaban tersimpan": one line per answered question
+  (`time | Qn | letter | ms`), written to `filesDir/jc_answers.txt` by `catat()`. "Hapus" clears
+  it. No network, no permission.
 - `▶` start (asks target points), `‖` pause, `✕` kill (cancels the connection, interrupts the
   worker, removes pending posts, clears the unlock state)
+- long-press the dot opens the saved-answer log (`time | Qn | letter | ms`), with a clear button
 
 ### In-app update
 
