@@ -33,7 +33,6 @@ gh release create v31.0-r1 \
   build/jcom-v1-ai-signed.apk \
   build/jcom-v1-ai-clone-signed.apk \
   build/jcom-v1-locked-signed.apk \
-  build/jcom-final-signed.apk \
   --title "JCom Droid Sekolah rebuild v31.0-r1" \
   --notes-file RELEASE_NOTES.md
 ```

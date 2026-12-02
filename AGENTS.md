@@ -77,4 +77,4 @@ Open items are at the end of `docs/06-verification.md`. The top three:
 1. Install and run `jcom-v1-ai-signed.apk` (or the `…jh.ai` clone) on a device; confirm the AI
    pill opens with `11` and solves.
 2. Wait for the OpenRouter quota reset (or use a paid key) and rerun `ai_probe.py` on the HOTS set.
-3. Clean the v2 manifest leftovers, then rebuild and re-verify `jcom-final-signed.apk`.
+3. Confirm `12` shows Android's pin confirmation and toggles off again on the device.

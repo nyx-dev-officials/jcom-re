@@ -10,7 +10,6 @@ Only the original is Play-signed, so installing over it requires uninstalling fi
 | `jcom-original.apk` | Play Store | untouched reference, for diffing |
 | `jcom-v1-locked-signed.apk` | `base2v1` | 1:1 rebuild + activation code + exit dialog (`152298` / `12`) |
 | `jcom-v1-ai-signed.apk` | `base2` | v1 + "Keluar ujian" dialog + AI solver (`classes5.dex`) |
-| `jcom-final-signed.apk` | v2 tree | de-kiosked build + exit codes 11–16 + anti-peek mesh |
 | `jcom-v1-ai-clone-signed.apk` | `base2clone` | v1-ai under app ID `…jh.ai`, installs beside v1 |
 
 ## v1 — activation gate
@@ -47,9 +46,10 @@ Built on `base2`. Two changes:
 
 See `05-ai-solver.md` for the request shape, selectors and tuning history.
 
-## v2 — de-kiosked build
+## v2 — de-kiosked build (not shipped)
 
-Built from the separate v2 tree. What the notes say was intended: no `lockTaskMode`,
+The v2 APK was removed from the repo and release; this section is kept as build history for the
+local v2 tree only. Built from the separate v2 tree. What the notes say was intended: no `lockTaskMode`,
 `resizeableActivity=true`, PairIP application class replaced by `SchoolBrandingApplication`,
 kiosk permissions and `<queries>` removed, `NewService`/`Nyonteks` deleted, anti-cheat methods
 neutralised, `FLAG_SECURE` removed.

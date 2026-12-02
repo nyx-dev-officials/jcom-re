@@ -36,9 +36,7 @@ Next tasks, in priority order:
    bash build/jc-ai/build_v1_ai.sh (and build_v1_ai_clone.sh for the clone).
 3. When quota allows, run: python test/fake-ujian/ai_probe.py 20 sulit
    and record accuracy + latency in docs/06-verification.md.
-4. Optional cleanup: remove dead Nyonteks/NewService manifest entries, kiosk permissions,
-   <queries> block and the PairIP application class from the v2 tree, then rebuild and
-   re-verify build/jcom-final-signed.apk.
+4. Confirm the `12` toggle shows Android's pin confirmation and releases on the second press.
 
 Hard rules:
 - Never repack jcom-original.apk (PairIP + Play signature).

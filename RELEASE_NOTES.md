@@ -11,7 +11,6 @@ harness. Unofficial; see the disclaimer in the README.
 | `jcom-v1-locked-signed.apk` | `com.jcomdroid_universal.jh` | 1:1 rebuild + activation `152298` + exit dialog (`152298` / `12`) |
 | `jcom-v1-ai-signed.apk` | `com.jcomdroid_universal.jh` | v1 + exit dialog (`152298` / `11`) + AI solver |
 | `jcom-v1-ai-clone-signed.apk` | `com.jcomdroid_universal.jh.ai` | Same as v1-ai but installs **beside** v1; no activation dialog, identical launcher label |
-| `jcom-final-signed.apk` | `com.jcomdroid_universal.jh` | v2 de-kiosked build |
 
 All rebuilds share signing cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0`.

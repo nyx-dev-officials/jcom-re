@@ -21,10 +21,10 @@ The editable projects are **not** in this repo (176 MB each). Recreate them:
 cd "$TEMP/jcom"                                  # /tmp/jcom in Git Bash
 java -jar apkeditor.jar d -i /c/Users/bian/jcom-re/jcom-original.apk -o ref0
 java -jar apkeditor.jar d -i <the 1:1 v1 apk>    -o base2
-java -jar apkeditor.jar d -i /c/Users/bian/jcom-re/build/jcom-final-signed.apk -o build
 ```
 
-`ref0` is ground truth for "what the original did". `build` is the v2 project.
+The v2 APK is no longer shipped, so the v2 project can only be recreated from an existing v2 build
+you still have, or from `%TEMP%\jcom\build` if it is present. `ref0` is ground truth for "what the original did". `build` is the v2 project.
 
 For v1 the editable tree is **`base2v1`**, decoded from the shipped v1 APK:
 

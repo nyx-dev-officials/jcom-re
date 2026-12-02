@@ -11,7 +11,6 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
 | `build/jcom-v1-ai-signed.apk` | 32,633,155 | `630e401ce2decdb73fa1a5afa335e60b` |
 | `build/jcom-v1-ai-clone-signed.apk` | 32,633,155 | `3018432ac6e6162d60c1e0ee03a13600` |
-| `build/jcom-final-signed.apk` | 32,010,493 | `7dc4da13387a10d2a82372b46abf07da` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -28,13 +27,6 @@ All rebuilds are signed with cert SHA-256
 | Original package/version | `aapt2 dump badging` | `com.jcomdroid_universal.jh` 31 (31.0), minSdk 26, targetSdk 36 |
 | Rebuilds are signed | `apksigner verify --print-certs` | v2+v3, cert SHA-256 above |
 | Original is Play-signed / PairIP | manifest + `apksigner` | different cert, `com.pairip.application.Application` |
-| v2 has 5 dex | `unzip -l` | `classes`..`classes5.dex` |
-| v2 `classes5.dex` is `JcPrivacy` | dex string scan | `JcPrivacy` + `JcPrivacy$Mesh` present, no `JcAiSolver` |
-| v2 removed `Nyonteks`/`NewService` classes | dex scan | absent |
-| v2 still declares them in manifest | `aapt2 dump xmltree` | present (dead entries) |
-| v2 keeps `com.pairip.application.Application` | manifest | present; `SchoolBrandingApplication` unreferenced |
-| v2 has `resizeableActivity=true`, no `lockTaskMode` | manifest | confirmed |
-| v2 kiosk permissions + `<queries>` still present | manifest | confirmed |
 | v1-ai carries `JcAiSolver` | dex scan of `classes5.dex` | 12 nested classes, model strings present |
 | `12` toggle present | dex scan of `classes3.dex` | `JcKode` + `startLockTask` present in v1, v1-ai, clone |
 | v1-ai and clone keep the AI pill | dex scan | `JcAiSolver;->buka` reachable from `BrowserApp.kode` |
@@ -60,9 +52,10 @@ All rebuilds are signed with cert SHA-256
 
 ## Known defects / open items
 
-1. **v2 manifest leftovers** — dead `Nyonteks` / `NewService` declarations, kiosk permissions,
-   `<queries>` block and the PairIP application class are still in `jcom-final-signed.apk`.
-   They are unused but should be removed for a clean build. Rebuild + re-verify afterwards.
+1. **v2 build dropped** — the de-kiosked v2 APK was removed from the repo and release. The v2
+   working tree still exists locally; its manifest leftovers (`Nyonteks`/`NewService` entries,
+   kiosk permissions, `<queries>`, PairIP application class) are documented in
+   `docs/02-branches.md` but are no longer shipped.
 2. **OpenRouter free quota** — the solver depends on free models; when the daily cap is hit the
    pill shows `Error`. Consider a paid key or more fallback models.
 3. **Hard-coded key** — `JcAiSolver.KUNCI` is a placeholder in source (GitHub push protection
@@ -70,9 +63,7 @@ All rebuilds are signed with cert SHA-256
    Revoke/rotate that key at <https://openrouter.ai/keys> before real use.
 4. **Model list staleness** — `llama-3.3-70b` and `gemma-3-27b` were removed from OpenRouter and
    return 404. Do not reintroduce them. Re-probe with `models_probe.py` when updating.
-5. **v2 rebuild is manual** — the v2 patch series is not a script (see
-   `docs/03-build.md` and `NOTES/04-handover-rebuild.md` §6). A `build_v2.sh` would help.
-6. **`run-tests.html` is a mechanics test only** — the 80/100 it prints is not an AI score. Any
+5. **`run-tests.html` is a mechanics test only** — the 80/100 it prints is not an AI score. Any
    documentation must keep saying this.
 
 ## Repro commands

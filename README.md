@@ -14,7 +14,6 @@ jcom-original.apk                  Play-signed original (reference, never repack
 build/
   jcom-v1-locked-signed.apk        1:1 rebuild + activation code 152298
   jcom-v1-ai-signed.apk            v1 + "Keluar ujian" dialog + AI solver
-  jcom-final-signed.apk            de-kiosked v2 build
   jc-ai/                           solver source + build scripts
   jc-classes/                      v2 anti-peek mesh source
   jcom-rebuild.keystore            signing key (pass jcomre2026)
