@@ -35,6 +35,7 @@ NOTES/                             raw historical working notes
 - **The solver:** [`docs/05-ai-solver.md`](docs/05-ai-solver.md)
 - **What is actually verified:** [`docs/06-verification.md`](docs/06-verification.md)
 - **Hand off to another agent:** [`docs/07-continue-prompt.md`](docs/07-continue-prompt.md)
+- **Cut a GitHub release:** [`docs/08-release.md`](docs/08-release.md)
 
 ## Quick test (no device, no API key)
 

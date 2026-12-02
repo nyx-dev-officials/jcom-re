@@ -1,5 +1,11 @@
 # 04 — Handover: patched rebuild of JCom Droid Sekolah v31.0
 
+> **Status 2026-12-02:** this is the author's historical lab notebook, not current
+> documentation. §3 describes what was *intended*; the shipped `jcom-final-signed.apk` still
+> contains manifest leftovers (dead `Nyonteks`/`NewService` entries, kiosk permissions,
+> `<queries>`, PairIP application class). For verified, current state read
+> `docs/02-branches.md` and `docs/06-verification.md`.
+
 _Last updated: 2026-11-29_
 
 This file supersedes nothing — read it together with `00-OVERVIEW.md`, `01-manifest-and-components.md`

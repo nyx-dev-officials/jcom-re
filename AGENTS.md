@@ -25,6 +25,7 @@ test tools. It is not official software. It contains:
 6. `docs/05-ai-solver.md` — the solver internals, request shape, selector fixes
 7. `docs/06-verification.md` — what is actually verified, checksums, open items
 8. `docs/07-continue-prompt.md` — copy-paste prompt to hand the project to another agent
+9. `docs/08-release.md` — tag and publish a GitHub release
 
 ## Hard rules
 

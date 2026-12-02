@@ -92,6 +92,10 @@ This is possible because:
 identity strings (the AndroidX dynamic-receiver permission and the `androidx-startup` /
 Picasso provider authorities). Class names are untouched and the script asserts that.
 
+The clone also skips the v1 activation dialog: `build/jc-ai/patch_clone_no_activation.py`
+rewrites `Splash.sudahAktif()` to return true, so first launch goes straight to
+"Hubungkan sekolah" like the Play original. The activation code stays in the `v1-locked` build.
+
 Install both with `adb install -r` (same signing key, no uninstall needed). The activation code
 is per-package `SharedPreferences`, so enter `152298` again in the clone. Exam attempt state is
 on the school server, not in the app, so the clone sees the same account.

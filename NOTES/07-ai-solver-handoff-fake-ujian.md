@@ -53,8 +53,10 @@ three of them (30 / 40 / 50 soal). This note is the handoff for the next agent.
 - `bash build/jc-ai/build_v1_ai.sh` is still the canonical build (`build/jcom-v1-ai-signed.apk`).
 - Already built + signed + verified in earlier sessions; last edit this session added the stall fix
   in `JcAiSolver.java` (2 consecutive unanswered "next" polls → `henti("Done", HIJAU)`).
-- Deliverable APK was copied to Downloads:
-  `C:\Users\bian\Downloads\JCom-Droid-Sekolah-31.0-v1-ai.apk` (md5 `c3cab8b2d615597f6b721387eff6824c`).
+- Current v1-ai APK: `build/jcom-v1-ai-signed.apk`, 32,633,155 B,
+  md5 `8709126bbd8924c71e99ba2feb19f3f7` (this supersedes the earlier `c3cab8b2…` build; the
+  model/param and `JS_NEXT` fixes changed the dex). `KUNCI` is now a placeholder in source —
+  see `docs/05-ai-solver.md`.
 
 ## Test environment state
 
