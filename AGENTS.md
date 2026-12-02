@@ -100,8 +100,8 @@ test tools. It is not official software. It contains:
 Open items are at the end of `docs/06-verification.md`. The top three:
 
 1. Install and run `jcom-v1-ai-signed.apk` (or the `…jh.ai` clone) on a device; confirm the AI
-   pill opens with `11`, the chat works, and a PGK exam ticks several options.
-2. Verify the on-device Gemini request. The host probe measured 16/20; the APK path is compiled
-   but has never made a real call from a phone. Image-only questions still cannot be answered —
-   image input is the next feature.
+   pill opens with `11`, the chat works, and a single-answer question ticks exactly one option.
+2. Verify the on-device Gemini request. The host probe measured 16/20 on the old PGK set; the APK
+   path is compiled but has never made a real call from a phone. Image answers (`📷` in the chat)
+   go through the same untested network path.
 3. Confirm `12` shows Android's pin confirmation and toggles off again on the device.

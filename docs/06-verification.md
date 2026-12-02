@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,657,731 | `6a803e8037cc7e80df8d5c139119c979` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,657,731 | `d227abf4ba76ecf51b5105af006c776c` |
+| `build/jcom-v1-ai-signed.apk` | 32,661,827 | `5a7c4ef2bd3c2a05415e48ec20daa3c1` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,661,827 | `280aed0c11596bcba2d789be655ba34c` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -42,6 +42,7 @@ All rebuilds are signed with cert SHA-256
 | updater compiled | dex scan | `api.github.com`, `unduh`, download-complete receiver present |
 | install permission | `aapt2 dump permissions` | `REQUEST_INSTALL_PACKAGES` in both AI builds |
 | update signature check | dex scan | `File update tidak valid`, `tandaTanganSama` present |
+| image answer path | dexdump | `gambarSoal`, `panggilGambar`, `badanGambar` present; `inline_data` in dex |
 | release tooling | `bump_version.py --show` | reports `31 31.0` for both `/tmp/jcom` trees |
 | `12` toggle present | dex scan of `classes3.dex` | `JcKode` + `startLockTask` present in v1, v1-ai, clone |
 | v1-ai and clone keep the AI pill | dex scan | `JcAiSolver;->buka` reachable from `BrowserApp.kode` |

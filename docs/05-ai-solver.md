@@ -42,10 +42,15 @@ Draggable, clamped to the screen.
   and gold — `#0E2246` panel, `#C9A227` user bubbles and send button, `#16294A` AI bubbles. Header
   has `⤢` to expand to fullscreen (`⤡` shrinks back) and `✕` to close. Message list, input box,
   Kirim. History is kept in memory for 10 turns and flattened into one prompt (`gabungRiwayat()`),
-  so no multi-turn request shape is needed. Text only: no image attach yet. **Long-press `💬`**
+  so no multi-turn request shape is needed. `📷` sends a screenshot of the WebView (Gemini only).
+**Long-press `💬`**
   opens the key dialog, so a Gemini key can be added even though OpenRouter is baked in.
 - `13` (exit dialog) copies the current soal 1:1 and sends it to the chat automatically; `14`
   copies every soal block on the page and asks for all answers in one message (larger token cap).
+- **Image input**: `📷` in the chat captures the WebView (`web.draw()`), scales it to 900 px wide,
+  JPEG 75, and sends it to Gemini as `inline_data` (text parts stay text-only). The answer shows
+  in the chat. OpenRouter keys cannot do this — the app says "butuh key Gemini" instead of failing
+  silently. Chat cap 220 tokens, 800 for code `14`.
 - **Long-press the dot** shows "Jawaban tersimpan": one line per answered question
   (`time | Qn | letter | ms`), written to `filesDir/jc_answers.txt` by `catat()`. "Hapus" clears
   it. No network, no permission.
@@ -200,5 +205,6 @@ If a different CBT theme is used, the two places to adjust are `JS_BACA` (option
   pill shows `Error` when both run out.
 - The chat and the Gemini path are compiled and dex-verified, and the Gemini request shape was
   exercised from the host probe — but the **APK itself** has not been run on a phone.
-- The solver reads text only; an image-only question cannot be answered. Code `13` sends the soal
-  text, not a screenshot. Image input is not implemented.
+- Auto-solve reads text only; a question that is *only* an image is not solved automatically.
+  Manual `📷` in the chat sends the screenshot, and code `13` sends the soal text (not an image).
+  The image path is dex-verified but has never made a real call from a phone.

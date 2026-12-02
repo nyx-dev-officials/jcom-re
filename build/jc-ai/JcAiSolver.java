@@ -13,6 +13,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -22,6 +24,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -833,6 +836,8 @@ public final class JcAiSolver {
     private static Dialog chatDlg;
     private static boolean nunggu;
     private static int chatTok = 220;
+    private static LinearLayout chatIsi;
+    private static ScrollView chatGulir;
 
     private static void chat() {
         chatTok = 220;
@@ -893,6 +898,8 @@ public final class JcAiSolver {
         gulir.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
         box.addView(gulir);
+        chatIsi = isi;
+        chatGulir = gulir;
 
         LinearLayout baris = new LinearLayout(akt);
         baris.setOrientation(LinearLayout.HORIZONTAL);
@@ -909,6 +916,17 @@ public final class JcAiSolver {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
         masuk.setTextColor(0xFFE8EEF9);
         baris.addView(masuk);
+
+        final TextView kamera = new TextView(akt);
+        kamera.setText("\uD83D\uDCF7");
+        kamera.setTextSize(14.0f);
+        kamera.setPadding(px(d, 8), px(d, 4), px(d, 8), px(d, 4));
+        kamera.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                gambarSoal();
+            }
+        });
+        baris.addView(kamera);
 
         final TextView kirim = new TextView(akt);
         kirim.setText("Kirim");
@@ -1156,6 +1174,124 @@ public final class JcAiSolver {
             b.append("\n\n").append((char) ('A' + i)).append(". ").append(o[i]);
         }
         return b.toString();
+    }
+
+    // ----------------------------------------------------------------- images
+
+    private static final String SISTEM_VISI = "Ini tangkapan layar soal ujian. Baca soalnya, "
+            + "lalu jawab satu huruf A-E di awal balasan, baru paling banyak satu kalimat alasan. "
+            + "Bahasa Indonesia.";
+
+    /** 📷: capture the WebView, send the image to Gemini, show the answer in the chat. */
+    private static void gambarSoal() {
+        if (akt == null || web == null) {
+            return;
+        }
+        final float d = akt.getResources().getDisplayMetrics().density;
+        byte[] jpg = null;
+        try {
+            int w = web.getWidth();
+            int h = web.getHeight();
+            if (w > 0 && h > 0) {
+                Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                web.draw(new Canvas(bm));
+                int nw = 900;
+                int nh = Math.max(1, h * nw / w);
+                Bitmap sc = Bitmap.createScaledBitmap(bm, nw, nh, true);
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                sc.compress(Bitmap.CompressFormat.JPEG, 75, o);
+                jpg = o.toByteArray();
+                bm.recycle();
+                sc.recycle();
+            }
+        } catch (Throwable t) {
+            jpg = null;
+        }
+        if (jpg == null || jpg.length < 1024) {
+            if (chatIsi != null) {
+                gelembung(chatIsi, "Gagal mengambil gambar soal.", false, d);
+            }
+            return;
+        }
+        if (chatIsi == null || chatDlg == null || !chatDlg.isShowing()) {
+            chat(null, false);
+        }
+        final String b64 = Base64.encodeToString(jpg, Base64.NO_WRAP);
+        gelembung(chatIsi, "\uD83D\uDCF7 Soal (gambar)", true, d);
+        final TextView tunggu = gelembung(chatIsi, "Membaca gambar…", false, d);
+        gulirKe(chatGulir);
+
+        new Thread(new Runnable() {
+            public void run() {
+                String jawab;
+                try {
+                    jawab = panggilGambar(SISTEM_VISI, b64, 220);
+                } catch (Throwable e) {
+                    jawab = "Gagal: " + kecil(String.valueOf(e.getMessage()));
+                }
+                final String j = (jawab == null || jawab.trim().length() == 0)
+                        ? "Tidak ada jawaban." : jawab.trim();
+                UI.post(new Runnable() {
+                    public void run() {
+                        tunggu.setText(j);
+                        RIWAYAT.add("AI: " + j);
+                        gulirKe(chatGulir);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Gemini-only, because the free OpenRouter models here are text-only. */
+    private static String panggilGambar(String sistem, String b64, int maxTok) throws Exception {
+        List<String> kk = kunci();
+        boolean adaGemini = false;
+        Exception terakhir = null;
+        for (int i = 0; i < kk.size(); i++) {
+            String key = kk.get(i);
+            if (key.startsWith("sk-or-")) {
+                continue;
+            }
+            adaGemini = true;
+            for (int m = 0; m < GMODEL.length; m++) {
+                try {
+                    String txt = post(GEMINI + GMODEL[m] + ":generateContent?key=" + key,
+                            badanGambar(sistem, b64, maxTok), new String[0]);
+                    String t = teksGemini(txt);
+                    if (t != null && t.trim().length() > 0) {
+                        return t.trim();
+                    }
+                    terakhir = new Pindah("empty");
+                } catch (Throwable e) {
+                    terakhir = new Pindah(String.valueOf(e.getMessage()));
+                }
+            }
+        }
+        if (!adaGemini) {
+            throw new Exception("butuh key Gemini (AQ./AIza) untuk gambar");
+        }
+        if (terakhir != null) {
+            throw terakhir;
+        }
+        return null;
+    }
+
+    private static String badanGambar(String sistem, String b64, int maxTok) throws Exception {
+        JSONObject o = new JSONObject();
+        JSONArray parts = new JSONArray();
+        parts.put(new JSONObject().put("text", sistem));
+        parts.put(new JSONObject().put("inline_data", new JSONObject()
+                .put("mime_type", "image/jpeg")
+                .put("data", b64)));
+        JSONArray contents = new JSONArray();
+        contents.put(new JSONObject().put("role", "user").put("parts", parts));
+        o.put("contents", contents);
+        JSONObject gc = new JSONObject();
+        gc.put("temperature", 0);
+        gc.put("maxOutputTokens", maxTok);
+        gc.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));
+        o.put("generationConfig", gc);
+        return o.toString();
     }
 
     private static String gabungRiwayat() {
