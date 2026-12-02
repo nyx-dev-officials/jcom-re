@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekonomi PGK — 20 soal vs AI</title>
+<style>
+  :root {
+    --bg:#0d1017; --panel:#141922; --panel2:#10151d; --line:#232c3a;
+    --text:#d6deeb; --dim:#8b98ad; --faint:#5b6779;
+    --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; --accent:#7dd3fc;
+    --mono: ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; }
+  body {
+    background:var(--bg); color:var(--text);
+    font:14px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:900px; margin:0 auto; padding:32px 20px 72px; }
+  h1 { font-size:20px; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--dim); font-size:13px; margin:0 0 24px; }
+  code, .mono { font-family:var(--mono); font-size:12.5px; }
+
+  .bar {
+    position:sticky; top:0; z-index:5; background:var(--bg);
+    border-bottom:1px solid var(--line); padding:12px 0; margin-bottom:20px;
+  }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  label { color:var(--dim); font-size:12px; }
+  input[type=password], input[type=text] {
+    flex:1 1 260px; min-width:200px; background:var(--panel2);
+    border:1px solid var(--line); color:var(--text); border-radius:6px;
+    padding:8px 10px; font-family:var(--mono); font-size:12.5px;
+  }
+  input:focus-visible, button:focus-visible, select:focus-visible {
+    outline:2px solid var(--accent); outline-offset:1px;
+  }
+  select {
+    background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    border-radius:6px; padding:8px; font-size:12.5px;
+  }
+  button {
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+    border-radius:6px; padding:8px 14px; font-size:13px; cursor:pointer;
+  }
+  button:hover { border-color:#38455a; }
+  button.primary { background:#1d4ed8; border-color:#1d4ed8; color:#fff; font-weight:600; }
+  button.primary:disabled { background:var(--panel); border-color:var(--line); color:var(--faint); cursor:not-allowed; }
+  .hint { color:var(--faint); font-size:12px; margin-top:8px; }
+  .status { font-size:12.5px; color:var(--dim); }
+  .status.err { color:var(--bad); white-space:pre-wrap; }
+
+  .sum { display:flex; gap:18px; flex-wrap:wrap; margin:0 0 22px; font-size:13px; }
+  .sum b { font-family:var(--mono); font-size:15px; }
+
+  article { border:1px solid var(--line); border-radius:8px; margin:0 0 14px; background:var(--panel2); }
+  article > header { padding:12px 14px; border-bottom:1px solid var(--line); }
+  .tema { color:var(--faint); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+  .q { margin:6px 0 0; }
+  ol { list-style:none; margin:0; padding:8px 14px 12px; }
+  li { display:flex; gap:10px; padding:5px 0; align-items:flex-start; }
+  .let { font-family:var(--mono); color:var(--dim); width:14px; flex:none; }
+  li.pick .let, li.pick .txt { color:var(--accent); font-weight:600; }
+  li.key .txt { color:var(--ok); }
+  li.key .let { color:var(--ok); }
+  li.key::after { content:"kunci"; margin-left:auto; color:var(--ok); font-size:10px; font-family:var(--mono); opacity:.8; }
+  li.pick::before { content:"AI"; color:var(--accent); font-size:10px; font-family:var(--mono); order:2; margin-left:auto; }
+  li.pick.key::after { content:"kunci ✓"; }
+
+  footer.qmeta { padding:8px 14px 12px; border-top:1px solid var(--line); color:var(--faint); font-size:12px; font-family:var(--mono); }
+  .verdict { font-weight:600; }
+  .verdict.ok { color:var(--ok); }
+  .verdict.part { color:var(--warn); }
+  .verdict.bad { color:var(--bad); }
+
+  .empty { border:1px dashed var(--line); border-radius:8px; padding:28px; text-align:center; color:var(--faint); }
+  @media (prefers-reduced-motion:no-preference) { .fade { animation:f .18s ease-out; } @keyframes f { from { opacity:0 } to { opacity:1 } } }
+
+  @media (max-width:560px) {
+    .wrap { padding:20px 14px 60px; }
+    ol { padding:8px 10px 10px; }
+    article > header { padding:10px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Ekonomi SMA — 20 soal pilihan ganda kompleks</h1>
+  <p class="sub">
+    Dijalankan dengan body request yang sama seperti <code>JcAiSolver.badan()</code>
+    (temperature 0, seed 7, reasoning off, 3 model fallback).
+    Kunci di bawah adalah hasil pembacaan manual, bukan kunci resmi sekolah.
+  </p>
+
+  <div class="bar">
+    <div class="row">
+      <input type="password" id="key" placeholder="API key (hanya disimpan di browser ini)" autocomplete="off" spellcheck="false">
+      <select id="mode" aria-label="Mode jawaban">
+        <option value="huruf">Paritas app — 1 huruf</option>
+        <option value="multi">PGK — semua huruf benar</option>
+      </select>
+      <button class="primary" id="run">Jalankan AI</button>
+      <button id="toggleKey" aria-pressed="false">Kunci: sembunyi</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="status" id="status" role="status" aria-live="polite">Siap.</span>
+    </div>
+    <div class="hint">
+      OpenRouter: key <code>sk-or-v1-…</code>. Kuota gratis habis → 429, bukan salah key.
+    </div>
+  </div>
+
+  <div class="sum" id="sum" hidden>
+    <span>Benar <b id="sOk">0</b></span>
+    <span>Salah <b id="sBad">0</b></span>
+    <span>Gagal <b id="sErr">0</b></span>
+    <span>Rata-rata <b id="sMs">0</b> s</span>
+  </div>
+
+  <div id="list"></div>
+
+  <template id="tpl">
+    <article>
+      <header>
+        <div class="tema"></div>
+        <p class="q"></p>
+      </header>
+      <ol></ol>
+      <footer class="qmeta" hidden></footer>
+    </article>
+  </template>
+
+</div>
+
+<script src="soal.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var MODEL = [
+    'nvidia/nemotron-3.5-super-vl:free',
+    'nvidia/nemotron-3-ultra-550b-a55b:free',
+    'nvidia/nemotron-3.5-lightning:free'
+  ];
+  var SISTEM = 'You are an Indonesian exam solver. Reply ONLY with a single uppercase letter: ' +
+               'A, B, C, D, E. No punctuation, no explanation.';
+  var SISTEM_MULTI = 'You are an Indonesian exam solver. The question may have more than one correct ' +
+                     'option. Reply ONLY with the correct letters, comma separated, e.g. A,C,D. ' +
+                     'No explanation.';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var list = $('list'), tpl = $('tpl');
+  var showKey = false, busy = false;
+  var results = {};
+
+  function keyOf(item) { return item.k.map(function (i) { return 'ABCDE'[i]; }).join(''); }
+
+  function render() {
+    list.textContent = '';
+    SOAL.forEach(function (item) {
+      var node = tpl.content.firstElementChild.cloneNode(true);
+      node.dataset.n = item.n;
+      node.querySelector('.tema').textContent = 'Soal ' + item.n + ' · ' + item.tema;
+      node.querySelector('.q').textContent = item.q;
+
+      var ol = node.querySelector('ol');
+      item.o.forEach(function (text, i) {
+        var li = document.createElement('li');
+        li.dataset.i = i;
+        var let_ = document.createElement('span');
+        let_.className = 'let';
+        let_.textContent = 'ABCDE'[i];
+        var txt = document.createElement('span');
+        txt.className = 'txt';
+        txt.textContent = text;
+        li.append(let_, txt);
+        if (showKey && item.k.indexOf(i) >= 0) li.classList.add('key');
+        ol.append(li);
+      });
+
+      var foot = node.querySelector('footer');
+      foot.hidden = true;
+      list.append(node);
+    });
+    paint();
+  }
+
+  function paint() {
+    Object.keys(results).forEach(function (n) {
+      var r = results[n];
+      var node = list.querySelector('article[data-n="' + n + '"]');
+      if (!node) return;
+      node.querySelectorAll('li').forEach(function (li) {
+        li.classList.toggle('pick', r.ans.indexOf('ABCDE'[li.dataset.i]) >= 0);
+      });
+      var foot = node.querySelector('footer');
+      foot.hidden = false;
+      foot.textContent = '';
+      var v = document.createElement('span');
+      v.className = 'verdict ' + r.v;
+      v.textContent = r.label;
+      foot.append(v, ' · AI: ' + (r.ans || '—') + ' · kunci: ' + r.kunci +
+                     ' · ' + r.ms.toFixed(1) + 's · ' + r.model);
+    });
+  }
+
+  function promptOf(item) {
+    var b = ['Soal: ' + item.q.replace(/\s+/g, ' ').trim().slice(0, 900)];
+    item.o.slice(0, 5).forEach(function (o, i) { b.push('ABCDE'[i] + '. ' + o.slice(0, 200)); });
+    return b.join('\n');
+  }
+
+  function letters(txt) {
+    var j;
+    try { j = JSON.parse(txt); } catch (e) { return { ans: '', model: '' }; }
+    var ch = (j.choices || [])[0] || {};
+    var content = (ch.message || {}).content || '';
+    var seen = {};
+    for (var i = 0; i < content.length; i++) {
+      var c = content.charAt(i).toUpperCase();
+      if (c >= 'A' && c <= 'E') seen[c] = 1;
+    }
+    return { ans: Object.keys(seen).sort().join(''), model: j.model || '' };
+  }
+
+  function ask(item, mode) {
+    var body = {
+      models: MODEL, model: MODEL[0], route: 'fallback',
+      temperature: 0, seed: 7,
+      max_tokens: mode === 'huruf' ? 8 : 24,
+      reasoning: { enabled: false },
+      messages: [
+        { role: 'system', content: mode === 'huruf' ? SISTEM : SISTEM_MULTI },
+        { role: 'user', content: promptOf(item) }
+      ]
+    };
+    var t0 = performance.now();
+    return fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + $('key').value.trim(),
+        'HTTP-Referer': 'https://jcom-v1.local',
+        'X-Title': 'JCOM v1'
+      },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (JSON.parse(t).error || {}).message);
+        var o = letters(t);
+        o.ms = (performance.now() - t0) / 1000;
+        return o;
+      });
+    });
+  }
+
+  function run() {
+    var mode = $('mode').value;
+    var key = $('key').value.trim();
+    if (!key) { setStatus('Isi API key dulu.', true); return; }
+    localStorage.setItem('ekonomi.key', key);
+    busy = true;
+    $('run').disabled = true;
+    results = {};
+    render();
+    var stat = { ok: 0, bad: 0, err: 0, ms: [] };
+
+    var chain = Promise.resolve();
+    SOAL.forEach(function (item) {
+      chain = chain.then(function () {
+        setStatus('Soal ' + item.n + '/' + SOAL.length + ' …');
+        return ask(item, mode).then(function (r) {
+          var kunci = keyOf(item);
+          var v, label;
+          if (!r.ans) {
+            v = 'bad'; label = 'gagal'; stat.err++;
+          } else if (mode === 'huruf') {
+            if (kunci.indexOf(r.ans) >= 0) { v = 'ok'; label = 'cocok'; stat.ok++; }
+            else { v = 'bad'; label = 'salah'; stat.bad++; }
+          } else if (r.ans === kunci) {
+            v = 'ok'; label = 'TEPAT'; stat.ok++;
+          } else {
+            var all = r.ans.split('').every(function (c) { return kunci.indexOf(c) >= 0; });
+            if (all) { v = 'part'; label = 'sebagian'; stat.bad++; }
+            else { v = 'bad'; label = 'salah'; stat.bad++; }
+          }
+          if (r.ans) stat.ms.push(r.ms);
+          results[item.n] = { ans: r.ans, kunci: kunci, ms: r.ms, model: r.model, v: v, label: label };
+          paint();
+          updateSum(stat);
+        }).catch(function (e) {
+          stat.err++;
+          results[item.n] = { ans: '', kunci: keyOf(item), ms: 0, model: '—', v: 'bad', label: 'gagal' };
+          paint();
+          updateSum(stat);
+          setStatus(e.message, true);
+          throw e;
+        });
+      });
+    });
+
+    chain.then(function () {
+      setStatus('Selesai.');
+    }).catch(function () {
+      setStatus('Berhenti: ' + (results.__err || 'error API'), true);
+    }).then(function () {
+      busy = false;
+      $('run').disabled = false;
+    });
+  }
+
+  function updateSum(stat) {
+    $('sum').hidden = false;
+    $('sOk').textContent = stat.ok;
+    $('sBad').textContent = stat.bad;
+    $('sErr').textContent = stat.err;
+    var avg = stat.ms.length ? stat.ms.reduce(function (a, b) { return a + b; }, 0) / stat.ms.length : 0;
+    $('sMs').textContent = avg.toFixed(2);
+  }
+
+  function setStatus(msg, isErr) {
+    var s = $('status');
+    s.textContent = msg;
+    s.className = 'status' + (isErr ? ' err' : '');
+  }
+
+  $('key').value = localStorage.getItem('ekonomi.key') || '';
+  $('run').addEventListener('click', run);
+  $('toggleKey').addEventListener('click', function () {
+    showKey = !showKey;
+    this.setAttribute('aria-pressed', String(showKey));
+    this.textContent = showKey ? 'Kunci: tampil' : 'Kunci: sembunyi';
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

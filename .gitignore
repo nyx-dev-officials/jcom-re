@@ -27,3 +27,4 @@ test/fake-ujian/__pycache__/
 # OS
 Thumbs.db
 .DS_Store
+build/jc-ai/srcgen/

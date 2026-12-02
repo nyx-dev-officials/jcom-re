@@ -58,12 +58,15 @@ APKEditor copies `build/.cache/classes5.dex` verbatim when the project has no `s
 directory. Two modules use this:
 
 - `JcPrivacy` — source `build/jc-classes/JcPrivacy.java`
-- `JcAiSolver` — source `build/jc-ai/JcAiSolver.java`, plus `inject_dex.py`
+- `JcAiSolver` — source `build/jc-ai/JcAiSolver.java`, plus `inject_key.py` (bakes
+  `openrouter.key` into the compiled dex) and `inject_dex.py` (inserts the dex into the APK)
 
 Compile and dex:
 
 ```bash
-javac -source 8 -target 8 -classpath "$SDK/platforms/android-36/android.jar" -d cls JcAiSolver.java
+# the live key is never in the tracked source: inject_key.py writes srcgen/JcAiSolver.java
+python inject_key.py JcAiSolver.java srcgen/JcAiSolver.java
+javac -source 8 -target 8 -classpath "$SDK/platforms/android-36/android.jar" -d cls srcgen/JcAiSolver.java
 java -cp "$SDK/build-tools/36.0.0/lib/d8.jar" com.android.tools.r8.D8 \
      --release --min-api 26 --lib android.jar --output dex cls/com/jcomdroid_universal/jh/*.class
 ```

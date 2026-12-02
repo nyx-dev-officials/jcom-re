@@ -833,6 +833,11 @@ public final class JcAiSolver {
         return t.length() <= n ? t : t.substring(0, n);
     }
 
+    /** A usable key: long enough and not the placeholder left in the public source. */
+    private static boolean nyata(String k) {
+        return k.length() > 20 && k.indexOf("ISI_KEY_OPENROUTER") < 0;
+    }
+
     private static List<String> kunci() {
         List<String> l = new ArrayList<String>();
         try {
@@ -843,7 +848,7 @@ public final class JcAiSolver {
                     String[] arr = s.split(",");
                     for (int i = 0; i < arr.length; i++) {
                         String k = arr[i].trim();
-                        if (k.length() > 20) {
+                        if (nyata(k)) {
                             l.add(k);
                         }
                     }
@@ -855,7 +860,7 @@ public final class JcAiSolver {
         if (l.isEmpty()) {
             for (int i = 0; i < KUNCI.length; i++) {
                 String k = KUNCI[i].trim();
-                if (k.length() > 20) {
+                if (nyata(k)) {
                     l.add(k);
                 }
             }

@@ -13,8 +13,9 @@ rm -f out/v1ai-unsigned.apk out/v1ai-aligned.apk
 
 echo "== 1. compile module -> classes5.dex =="
 cd "$REPO/build/jc-ai"
-rm -rf cls dex; mkdir -p cls dex
-javac -encoding UTF-8 -source 8 -target 8 -classpath "$AJ" -d cls JcAiSolver.java
+rm -rf cls dex srcgen; mkdir -p cls dex srcgen
+python inject_key.py JcAiSolver.java srcgen/JcAiSolver.java
+javac -encoding UTF-8 -source 8 -target 8 -classpath "$AJ" -d cls srcgen/JcAiSolver.java
 java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 \
      --lib "$AJ" --output dex cls/com/jcomdroid_universal/jh/*.class
 ls -l dex/classes.dex
