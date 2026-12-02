@@ -38,7 +38,8 @@ Draggable, clamped to the screen.
 - dot + text: `Ready` / `Q12/50 24pt` / `Next` / `Done 40 soal` / `Error` / `Paused`
 - `💬` opens **Tanya AI**: a dialog with a message list, an input box and a Kirim button. History
   is kept in memory for 10 turns and flattened into one prompt (`gabungRiwayat()`), so no
-  multi-turn request shape is needed. Text only for now: no image attach yet.
+  multi-turn request shape is needed. Text only for now: no image attach yet. **Long-press `💬`**
+  opens the key dialog, so a Gemini key can be added even though OpenRouter is baked in.
 - `▶` start (asks target points), `‖` pause, `✕` kill (cancels the connection, interrupts the
   worker, removes pending posts, clears the unlock state)
 

@@ -233,6 +233,12 @@ public final class JcAiSolver {
                 chat();
             }
         });
+        chatBtn.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) {
+                mintaKunci(false);
+                return true;
+            }
+        });
 
         tvPlay.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -414,6 +420,11 @@ public final class JcAiSolver {
     }
 
     private static void mintaKunci() {
+        mintaKunci(true);
+    }
+
+    /** @param lanjut continue into the target dialog after saving (false for the long-press entry) */
+    private static void mintaKunci(final boolean lanjut) {
         final EditText e = new EditText(akt);
         e.setHint("AIza... (Gemini) atau sk-or-v1-... (OpenRouter), pisah koma");
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
@@ -430,7 +441,11 @@ public final class JcAiSolver {
                             akt.getSharedPreferences(PREF, Context.MODE_PRIVATE)
                                     .edit().putString(PREF_KEYS, s).apply();
                         }
-                        mulai();
+                        if (lanjut) {
+                            mulai();
+                        } else {
+                            atur("Key disimpan", HIJAU);
+                        }
                     }
                 })
                 .setNegativeButton("Batal", null)
