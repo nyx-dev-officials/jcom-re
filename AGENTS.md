@@ -63,6 +63,17 @@ test tools. It is not official software. It contains:
 - the exit/activation codes `152298` (exit / activation), `11`–`14` (v1-ai: pill, pin toggle,
   copy+ask one soal, copy+ask all soal).
 
+## Releases
+
+- **Tag number = `versionCode`.** `v32.0-r1` means `versionCode 32`. The in-app updater compares
+  the tag's leading number with the installed `versionCode`, so a re-upload under the same tag is
+  never offered to phones that already have that version.
+- Use `bash build/jc-ai/release.sh v32.0-r1`: it bumps both `/tmp/jcom` trees (`base2`,
+  `base2clone`) via `bump_version.py`, builds, signs, rewrites the md5 table in
+  `docs/06-verification.md`, commits, force-moves the tag and uploads the two assets.
+- The updater only installs an APK signed with the same certificate (checked on-device), so the
+  keystore must stay the same.
+
 ## Current state (2026-12-02)
 
 - v1, v1-ai and the clone compile and pass static verification. The v2 APK was dropped from the

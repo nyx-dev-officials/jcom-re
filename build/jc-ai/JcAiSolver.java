@@ -12,6 +12,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -488,6 +489,10 @@ public final class JcAiSolver {
             atur("Gagal unduh", MERAH);
             return;
         }
+        if (!tandaTanganSama()) {
+            atur("File update tidak valid", MERAH);
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(apk, "application/vnd.android.package-archive");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -505,6 +510,64 @@ public final class JcAiSolver {
                 atur("Buka pengaturan manual", MERAH);
             }
         }
+    }
+
+    /**
+     * Only install an update signed with the same certificate as this build. The downloaded file
+     * is written to the app's own downloads directory, so it can be read directly. Any mismatch
+     * (wrong file, tampered asset, different keystore) is refused.
+     */
+    private static boolean tandaTanganSama() {
+        try {
+            java.io.File f = new java.io.File(
+                    akt.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "jcom-update.apk");
+            if (!f.isFile() || f.length() < 1024) {
+                return false;
+            }
+            int flag = Build.VERSION.SDK_INT >= 28
+                    ? 0x08000000 /* GET_SIGNING_CERTIFICATES */
+                    : 0x00000040 /* GET_SIGNATURES */;
+            PackageManager pm = akt.getPackageManager();
+            byte[] kita = tanda(pm.getPackageInfo(akt.getPackageName(), flag));
+            byte[] baru = tanda(pm.getPackageArchiveInfo(f.getAbsolutePath(), flag));
+            if (kita == null || baru == null || kita.length != baru.length) {
+                return false;
+            }
+            for (int i = 0; i < kita.length; i++) {
+                if (kita[i] != baru[i]) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** SHA-256 of the first signer certificate. */
+    private static byte[] tanda(android.content.pm.PackageInfo pi) throws Exception {
+        if (pi == null) {
+            return null;
+        }
+        byte[] cert = null;
+        if (Build.VERSION.SDK_INT >= 28) {
+            android.content.pm.SigningInfo si = pi.signingInfo;
+            if (si != null) {
+                android.content.pm.Signature[] arr = si.hasMultipleSigners()
+                        ? si.getApkContentsSigners() : si.getSigningCertificateHistory();
+                if (arr != null && arr.length > 0) {
+                    cert = arr[0].toByteArray();
+                }
+            }
+        }
+        if (cert == null && pi.signatures != null && pi.signatures.length > 0) {
+            cert = pi.signatures[0].toByteArray();
+        }
+        if (cert == null) {
+            return null;
+        }
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        return md.digest(cert);
     }
 
     /** Plain GET, used only by the update check. */

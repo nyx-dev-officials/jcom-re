@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,653,635 | `0e346fb7d0c931c2752fbbe71ca86510` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,653,635 | `f4ae88af83f650dc6c303f28e22163e0` |
+| `build/jcom-v1-ai-signed.apk` | 32,657,731 | `9c6136a476b0dd38868a13454340c735` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,657,731 | `318890f9e3c27a94c841d8d18873e9f1` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -41,6 +41,8 @@ All rebuilds are signed with cert SHA-256
 | code 13/14 wired | dexdump of `classes3.dex` | `kode()` invokes `JcAiSolver.salinKeAi` and `salinSemua` |
 | updater compiled | dex scan | `api.github.com`, `unduh`, download-complete receiver present |
 | install permission | `aapt2 dump permissions` | `REQUEST_INSTALL_PACKAGES` in both AI builds |
+| update signature check | dex scan | `File update tidak valid`, `tandaTanganSama` present |
+| release tooling | `bump_version.py --show` | reports `31 31.0` for both `/tmp/jcom` trees |
 | `12` toggle present | dex scan of `classes3.dex` | `JcKode` + `startLockTask` present in v1, v1-ai, clone |
 | v1-ai and clone keep the AI pill | dex scan | `JcAiSolver;->buka` reachable from `BrowserApp.kode` |
 | `solver.js` matches the Java | `extract_js.py` regeneration | byte-identical |

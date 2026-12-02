@@ -57,9 +57,12 @@ numeric part with `versionCode`. A higher version shows "Update tersedia"; Downl
 `DownloadManager` saves the matching asset (`jcom-v1-ai-clone-signed.apk` for the `.ai` package,
 otherwise `jcom-v1-ai-signed.apk`) into the app's external files dir, then hands the content URI to
 the system installer. `REQUEST_INSTALL_PACKAGES` is added to the manifest by
-`patch_update_perm.py`; Android still asks for the install permission the first time. Silent on
-any network/API error, and a same-version release never prompts — releasing means bumping the tag
-and `versionCode`.
+`patch_update_perm.py`; Android still asks for the install permission the first time. Before the
+installer opens, `tandaTanganSama()` compares the SHA-256 of the downloaded APK's signer
+certificate with this build's own and refuses on any mismatch (wrong file, tampered asset,
+different keystore). Silent on network/API errors, and a same-version release never prompts —
+`build/jc-ai/release.sh v32.0-r1` bumps `versionCode`, rebuilds, refreshes the checksum table, tags
+and uploads.
 
 ## Request
 
