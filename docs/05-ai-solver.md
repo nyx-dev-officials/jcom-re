@@ -72,9 +72,23 @@ Headers: `Authorization: Bearer <key>`, `HTTP-Referer: https://jcom-v1.local`,
 
 `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent?key=<key>`
 
-Models tried in order: `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`.
+Keys start with `AQ.` (new AI Studio format) or `AIza`. Models tried in order:
+`gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-flash-lite-latest`, `gemini-2.5-flash`.
 `temperature 0`, `maxOutputTokens 20`, `thinkingConfig.thinkingBudget 0`. A model that rejects
-`thinkingConfig` (2.0 Flash) is retried once without it; anything else moves to the next model.
+`thinkingConfig` is retried once without it; 400/404/503 moves to the next model.
+
+Measured 2026-12-02 on `test/ekonomi/` (20 PGK questions, manual key):
+
+| model | exact | partial | avg latency |
+|---|---|---|---|
+| `gemini-3.5-flash-lite` 1 pass | 16/20 (80%) | 3 | 1.7 s |
+| `gemini-3.5-flash-lite` 2 passes | 15/20 (75%) | 3 | 6.5 s |
+| `gemini-3-flash-preview` 1 pass | 16/20 (80%) | 3 | 8.0 s |
+| `gemini-2.5-flash` / `-lite` | — | — | HTTP 404, retired for new keys |
+
+The audit pass **lost** accuracy here while doubling latency, so it defaults to off
+(`jc_ai → verif`). Misses are under-selection (e.g. `A` instead of `ACD`), never a letter outside
+the key.
 
 There is **no** "sign in with Gmail" path: Google does not expose consumer Gemini quota to third
 party apps, and the API rejects a plain Google account token. Each user makes a free key at
@@ -85,7 +99,11 @@ party apps, and the API rejects a plain Google account token. Each user makes a 
 `SISTEM` (first pass) asks for one letter when the question has one answer, and for **all** correct
 letters (`A,C,D`) when more than one can be correct — pilihan ganda kompleks. `SISTEM_VERIF`
 (second pass) re-reads the question with the proposed answer and returns the audited set. The
-second pass is on by default (`jc_ai → verif`) and costs one extra request per question.
+second pass is **off by default** (`jc_ai → verif`): it measured 75% vs 80% on the PGK set and
+costs an extra request per question.
+
+Two keys are baked into the shipped builds (Gemini first, then OpenRouter), and the app rotates on
+`429 / 401 / 402 / 403`, so a dead provider falls through to the other.
 
 Key rotation: prefs `jc_ai → keys` (comma separated) override the built-in `KUNCI` array.
 `429 / 401 / 402 / 403` or an unparseable reply advances to the next key.
@@ -145,11 +163,14 @@ If a different CBT theme is used, the two places to adjust are `JS_BACA` (option
 
 ## Honest limits
 
-- Free-tier quota is shared per account. OpenRouter with 0 credits caps free models at a few dozen
-  calls per day; the pill shows `Error` when it runs out. Gemini free tier is roughly 250
-  requests/day per key — the audit pass doubles requests, so plan ~100 questions/day.
-- Accuracy on the 20-question ekonomi PGK set (`test/ekonomi/`) is **unmeasured**: the OpenRouter
-  key was still `429 free-models-per-day` when the multi-answer build was made.
-- The chat and the Gemini path are compiled and dex-verified, but **not run on a device**.
+- Accuracy on the 20-question ekonomi PGK set (`test/ekonomi/`), measured 2026-12-02 with
+  `gemini-3.5-flash-lite`: **16/20 exact (80%)**, 3 answers a correct-but-incomplete subset, 1
+  request failed on quota. Single pass, ~1.7 s average.
+- The misses are under-selection, so an exam that requires every correct option still marks those
+  three wrong. Union-of-two-samples is the obvious next experiment.
+- Free-tier quota: Gemini ~250 requests/day per key, OpenRouter with 0 credits a few dozen. The
+  pill shows `Error` when both run out.
+- The chat and the Gemini path are compiled and dex-verified, and the Gemini request shape was
+  exercised from the host probe — but the **APK itself** has not been run on a phone.
 - The solver reads text only; an image-only question cannot be answered. Image input is not
   implemented, and `13` (screenshot) is not in the build.

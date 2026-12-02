@@ -17,16 +17,20 @@ All rebuilds share signing cert SHA-256
 
 ## What's in this release
 
-- AI solver (`classes5.dex`): reads the CBT DOM, asks OpenRouter or Gemini, clicks **every**
-  correct option (pilihan ganda kompleks), clicks next, then runs a second audit pass on the
-  letter set. Temperature 0, reasoning disabled. ~0.4–1.2 s per pass per question.
+- AI solver (`classes5.dex`): reads the CBT DOM, asks Gemini (OpenRouter as fallback), clicks
+  **every** correct option (pilihan ganda kompleks), then clicks next. Temperature 0, reasoning
+  and thinking disabled. ~1–2 s per question.
 - Chat panel: `💬` on the pill opens "Tanya AI" — ask about the material or paste a question.
-- Two providers, picked by key prefix: `sk-or-…` OpenRouter, `AIza…` Gemini free tier (own Google
-  account, no card). The AI builds ship with a key baked in, so nothing has to be typed.
+  Long-press `💬` to change the API key.
+- Two providers, picked by key prefix: `AQ.…` / `AIza…` Gemini free tier (own Google account, no
+  card), `sk-or-…` OpenRouter. The AI builds ship with both keys baked in, so nothing has to be
+  typed.
+- Measured accuracy: 16/20 exact on the 20-question PGK set in `test/ekonomi/`, avg 1.7 s.
 - Exit dialog codes: `152298` leave, `11` open the AI pill, `12` toggle screen pinning
   (safety on/off). `v1` has `152298` + `12` only.
 - Offline harness `test/fake-ujian/` — mechanics test (selectors, clicking, next, target stop)
-  and a live accuracy probe (`ai_probe.py`).
+  and a live accuracy probe (`ai_probe.py`). `test/ekonomi/` — 20 PGK questions plus
+  `probe_gemini.py` / `ekonomi.html` for measuring real accuracy.
 - Clone variant with its own app ID so it can coexist with plain v1.
 
 ## Install
@@ -41,7 +45,9 @@ The Play-signed original cannot be updated over; uninstall it first.
 ## Known limits
 
 - None of the APKs have **been run on a physical device**. Static checks only.
-- AI accuracy is unmeasured while the OpenRouter free tier is rate-limited
+- AI accuracy is now measured on `test/ekonomi/`: 16/20 exact (80%) with `gemini-3.5-flash-lite`,
+  3 answers a correct-but-incomplete subset, ~1.7 s per question. OpenRouter free models were
+  still rate-limited (`429 free-models-per-day`).
   (`429 free-models-per-day`). Last mixed-set sample: 7/10 @ ~0.4 s.
 - `KUNCI` is a placeholder in source; the APKs embed the original key. Revoke/rotate before use.
 - The clone shares the original's icon, name and version, so two identical icons appear. The

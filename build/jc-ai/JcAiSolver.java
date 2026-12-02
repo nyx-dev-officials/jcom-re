@@ -86,11 +86,12 @@ public final class JcAiSolver {
             "nvidia/nemotron-3.5-lightning:free"
     };
 
-    /** Gemini free tier, tried in order. 2.5 Flash is the strongest at formal Indonesian. */
+    /** Gemini free tier. 3.5 Flash-Lite measured best on the 20-question PGK set. */
     private static final String[] GMODEL = {
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.0-flash"
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-flash-lite-latest",
+            "gemini-2.5-flash"
     };
 
     /**
@@ -941,12 +942,12 @@ public final class JcAiSolver {
         try {
             if (akt != null) {
                 return akt.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-                        .getBoolean(PREF_VERIF, true);
+                        .getBoolean(PREF_VERIF, false);
             }
         } catch (Throwable t) {
             // ignore
         }
-        return true;
+        return false;
     }
 
     /** Raw text from the first working key/model; provider picked by key prefix. */
@@ -983,10 +984,10 @@ public final class JcAiSolver {
 
     private static String sekali(String key, String sistem, String prompt, int maxTok)
             throws Exception {
-        if (key.startsWith("AIza")) {
-            return sekaliGemini(key, sistem, prompt, maxTok);
+        if (key.startsWith("sk-or-")) {
+            return sekaliOpenRouter(key, sistem, prompt, maxTok);
         }
-        return sekaliOpenRouter(key, sistem, prompt, maxTok);
+        return sekaliGemini(key, sistem, prompt, maxTok);
     }
 
     private static String sekaliOpenRouter(String key, String sistem, String prompt, int maxTok)

@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,641,347 | `9f3a67dec651b0318d6e64d3996a7966` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,641,347 | `83dafe80095d9c838bc236c9a9dc8de9` |
+| `build/jcom-v1-ai-signed.apk` | 32,641,347 | `eaea27b237d16fd45782fdfc1c58afbc` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,641,347 | `342f50d78d8a61ca9c16246ab98a8310` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -31,7 +31,10 @@ All rebuilds are signed with cert SHA-256
 | multi-answer support | dex scan | `SISTEM_VERIF`, `Proposed answer`, `semuaHuruf` present |
 | Gemini provider compiled in | dex scan | `generativelanguage.googleapis.com`, `thinkingBudget`, `gemini-2.5-flash` present |
 | chat panel compiled in | dex scan | `Tanya AI`, `Mengetik`, `Kirim` string constants present |
-| key baked into v1-ai/clone | dex scan | live `sk-or-v1-…` present in `classes5.dex` (source keeps the placeholder) |
+| key baked into v1-ai/clone | dex scan | live `AQ.` Gemini key and `sk-or-v1-…` present in `classes5.dex` (source keeps placeholders) |
+| Gemini PGK accuracy | `probe_gemini.py`, 20 questions | 16/20 exact, 3 partial, avg 1.7 s (`gemini-3.5-flash-lite`) |
+| Gemini 2.5 models retired | `models` list + 404 | must not be used as the primary |
+| audit pass (2nd call) | same probe, `app` mode | 15/20 — worse than one pass, default off |
 | `12` toggle present | dex scan of `classes3.dex` | `JcKode` + `startLockTask` present in v1, v1-ai, clone |
 | v1-ai and clone keep the AI pill | dex scan | `JcAiSolver;->buka` reachable from `BrowserApp.kode` |
 | `solver.js` matches the Java | `extract_js.py` regeneration | byte-identical |

@@ -27,7 +27,8 @@ def read_keys(path):
     with io.open(path, 'r', encoding='utf-8') as f:
         raw = f.read()
     keys = [k.strip() for k in re.split(r'[,\s]+', raw) if k.strip()]
-    return [k for k in keys if k.startswith('sk-or-v1-') and k != PLACEHOLDER]
+    # OpenRouter (sk-or-v1-...) and Gemini (AQ. / AIza...) keys are both valid here.
+    return [k for k in keys if len(k) > 20 and k != PLACEHOLDER]
 
 
 def main():

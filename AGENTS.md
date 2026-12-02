@@ -49,13 +49,15 @@ test tools. It is not official software. It contains:
 
 ## Secrets in this repo
 
-- **OpenRouter key.** The tracked source `build/jc-ai/JcAiSolver.java` keeps a placeholder
-  (`sk-or-v1-ISI_KEY_OPENROUTER_KAMU`) so pushes are not rejected. The live key lives in the
-  git-ignored `build/jc-ai/openrouter.key`; `inject_key.py` swaps it into a generated copy of
-  `JcAiSolver.java` right before `javac`, so the shipped dex works with no setup. Without that
-  file the build still succeeds and the app asks for a key on first use (the placeholder is
-  filtered out by `JcAiSolver.kunci()`). The key is extractable from any published APK — assume
-  it is public and keep the balance small. Rotate at https://openrouter.ai/keys.
+- **API keys.** The tracked source `build/jc-ai/JcAiSolver.java` keeps placeholders so pushes are
+  not rejected. The live keys live in the git-ignored `build/jc-ai/openrouter.key`, one per line
+  (Gemini `AQ.…` / `AIza…` and OpenRouter `sk-or-v1-…`); `inject_key.py` swaps all of them into a
+  generated copy of `JcAiSolver.java` right before `javac`, so the shipped dex works with no
+  setup. Without that file the build still succeeds and the app asks for a key on first use (the
+  placeholders are filtered out by `JcAiSolver.kunci()`). Provider is picked by key prefix, and a
+  `429/401/402/403` moves to the next key. The keys are extractable from any published APK —
+  assume they are public and keep the balance small. Rotate at https://openrouter.ai/keys and
+  https://aistudio.google.com/apikey.
 - the **keystore** `build/jcom-rebuild.keystore` and its password `jcomre2026` (public by design,
   for repro).
 - the exit/activation codes `152298` (exit / activation) and `11`–`16` (v2 actions).
@@ -65,18 +67,23 @@ test tools. It is not official software. It contains:
 - v1, v1-ai and the clone compile and pass static verification. The v2 APK was dropped from the
   repo and the release; its tree is no longer shipped.
 - None of the APKs have been run on a physical device (no phone connected).
-- The OpenRouter free tier hit its daily cap (`429 free-models-per-day`), so live accuracy is
-  currently unmeasured. See `docs/06-verification.md` for the last good numbers.
-- The AI builds now answer multi-answer (PGK) questions, have a two-pass audit, a chat panel
-  (`💬`), and a Gemini provider keyed by prefix (`AIza…`). None of that has been run on a phone.
-- `test/ekonomi/` holds the 20-question PGK set used to measure accuracy (`probe_ekonomi.py`,
-  `ekonomi.html`).
+- AI accuracy is measured on `test/ekonomi/` (20 PGK questions, `probe_gemini.py`):
+  **16/20 exact (80%)**, 3 partial, avg 1.7 s with `gemini-3.5-flash-lite` (1 pass). The audit
+  pass scored 75% and is off by default. OpenRouter free models were still
+  `429 free-models-per-day`, so that path is a fallback only.
+- The AI builds now answer multi-answer (PGK) questions, have a chat panel (`💬`, long-press for
+  the key dialog), and pick provider by key prefix: `AQ.`/`AIza…` Gemini, `sk-or-…` OpenRouter.
+  None of that has been run on a phone.
+- `test/ekonomi/` holds the 20-question PGK set used to measure accuracy (`probe_gemini.py`,
+  `probe_ekonomi.py`, `ekonomi.html`).
 
 ## Where to continue
 
 Open items are at the end of `docs/06-verification.md`. The top three:
 
 1. Install and run `jcom-v1-ai-signed.apk` (or the `…jh.ai` clone) on a device; confirm the AI
-   pill opens with `11` and solves.
-2. Wait for the OpenRouter quota reset (or use a paid key) and rerun `ai_probe.py` on the HOTS set.
+   pill opens with `11`, the chat works, and a PGK exam ticks several options.
+2. Verify the on-device Gemini request. The host probe measured 16/20; the APK path is compiled
+   but has never made a real call from a phone. Image-only questions still cannot be answered —
+   image input is the next feature.
 3. Confirm `12` shows Android's pin confirmation and toggles off again on the device.
