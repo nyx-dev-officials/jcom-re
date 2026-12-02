@@ -8,7 +8,7 @@ harness. Unofficial; see the disclaimer in the README.
 | File | Package | Purpose |
 |---|---|---|
 | `jcom-original.apk` | `com.jcomdroid_universal.jh` | Untouched Play-signed original. **Do not install over a rebuild.** |
-| `jcom-v1-locked-signed.apk` | `com.jcomdroid_universal.jh` | 1:1 rebuild + one-time activation `152298` |
+| `jcom-v1-locked-signed.apk` | `com.jcomdroid_universal.jh` | 1:1 rebuild + activation `152298` + exit dialog (`152298` / `12`) |
 | `jcom-v1-ai-signed.apk` | `com.jcomdroid_universal.jh` | v1 + exit dialog (`152298` / `11`) + AI solver |
 | `jcom-v1-ai-clone-signed.apk` | `com.jcomdroid_universal.jh.ai` | Same as v1-ai but installs **beside** v1; no activation dialog, identical launcher label |
 | `jcom-final-signed.apk` | `com.jcomdroid_universal.jh` | v2 de-kiosked build |
