@@ -12,7 +12,7 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 | `build/jcom-v1-ai-signed.apk` | 32,633,155 | `8709126bbd8924c71e99ba2feb19f3f7` |
 | `build/jcom-v1-ai-fakeexam-signed.apk` | 32,645,711 | `a08e79b4e2e7d1b6bded4817ada376f5` |
 | `build/jcom-final-signed.apk` | 32,010,493 | `7dc4da13387a10d2a82372b46abf07da` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,633,155 | `2052bdac7f42a9b8a589fd99ed2e9c3f` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,633,155 | `79d2b6e8d53aefd4262c8371fcb8e6c6` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN

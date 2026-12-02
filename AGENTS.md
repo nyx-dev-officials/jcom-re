@@ -38,8 +38,9 @@ test tools. It is not official software. It contains:
 - **Check the background shell.** Long builds (APKEditor, dexdump) must run in the background and
   be confirmed by timestamp + `apksigner verify`, not by assuming success.
 - Git Bash only: `C:\Program Files\Git\bin\bash.exe`. Plain `bash` may lack `$TEMP`.
-- **Clones** (`build_v1_ai_clone.sh`) change only the manifest application ID. Build them from a
-  copy (`base2clone`), never from `base2`, or the next normal build inherits the clone's ID.
+- **Clones** (`build_v1_ai_clone.sh`) change only the manifest application ID; the launcher label
+  stays "JCom Droid Sekolah" so it looks like the original. Build them from a copy
+  (`base2clone`), never from `base2`, or the next normal build inherits the clone's ID.
 
 ## Secrets in this repo
 

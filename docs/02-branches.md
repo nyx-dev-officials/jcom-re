@@ -78,8 +78,8 @@ an angle, it cannot narrow the LCD's physical viewing angle.
 
 Android allows only one install per application ID, so the v1-ai build replaces the v1 build
 when installed. `jcom-v1-ai-clone-signed.apk` is the same v1-ai build under application ID
-`com.jcomdroid_universal.jh.ai` (launcher label "JCom AI"), so it installs **alongside**
-`jcom-v1-locked-signed.apk`.
+`com.jcomdroid_universal.jh.ai` (launcher label kept as "JCom Droid Sekolah", same as the
+original), so it installs **alongside** `jcom-v1-locked-signed.apk` with identical icon/text.
 
 This is possible because:
 
