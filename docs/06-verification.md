@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,661,827 | `5a7c4ef2bd3c2a05415e48ec20daa3c1` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,661,827 | `280aed0c11596bcba2d789be655ba34c` |
+| `build/jcom-v1-ai-signed.apk` | 32,670,019 | `d2e39943ff5424ca7ac0d0f8f2904bf2` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,670,019 | `d403fe00c8542ee31955c19039811702` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -34,11 +34,16 @@ All rebuilds are signed with cert SHA-256
 | key baked into v1-ai/clone | dex scan | live `AQ.` Gemini key and `sk-or-v1-…` present in `classes5.dex` (source keeps placeholders) |
 | single-answer enforced | dexdump + offline parser test | `satuHuruf` present; `A,C,D`→`A`, `ACD`→`A`, `Jawaban: C …`→`C`, empty→fail |
 | single-answer prompt in dex | dex scan | "exactly ONE correct option" present |
-| accuracy on `test/pilihan/` | `probe.py` | **not measured** — Gemini 429 quota, OpenRouter 429 free-models-per-day |
+| accuracy on `test/pilihan/` | `probe.py`, 25 questions | **24/25 (96%)**, avg 4.0 s with `gemini-flash-lite-latest` (2026-12-03); the miss is `4/5 + 1/2` |
+| dynamic Gemini model list | live `GET /v1beta/models` with the shipped key | 27 usable models; `gemini-flash-lite-latest` ranked first; `gemini-2.5-flash-lite` answered 404 "no longer available to new users" and is dropped from the cache |
+| `thinkingConfig` rejected today | direct POST to `gemini-flash-lite-latest` | `HTTP 400 INVALID_ARGUMENT` with `thinkingBudget`, `OK` without it — payload no longer sends it |
+| no-question state | dex scan | `Tidak ada soal` present; used instead of `Done` when the page has no readable question |
+| image capture | dexdump | `PixelCopy`, `potongSoal`, `kosong`, `kirimGambar` present |
 | Gemini PGK accuracy | `probe_gemini.py`, 20 questions | 16/20 exact, 3 partial, avg 1.7 s (`gemini-3.5-flash-lite`) |
 | Gemini 2.5 models retired | `models` list + 404 | must not be used as the primary |
 | audit pass (2nd call) | same probe, `app` mode | 15/20 — worse than one pass, default off |
 | code 13/14 wired | dexdump of `classes3.dex` | `kode()` invokes `JcAiSolver.salinKeAi` and `salinSemua` |
+| code 15 wired | dexdump of `classes3.dex` | `kode()` invokes `JcAiSolver.cekPembaruan` (manual update check) |
 | updater compiled | dex scan | `api.github.com`, `unduh`, download-complete receiver present |
 | install permission | `aapt2 dump permissions` | `REQUEST_INSTALL_PACKAGES` in both AI builds |
 | update signature check | dex scan | `File update tidak valid`, `tandaTanganSama` present |

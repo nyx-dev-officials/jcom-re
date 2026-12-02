@@ -24,6 +24,8 @@ All rebuilds share signing cert SHA-256
   the material or paste a question. Long-press `💬` to change the API key.
 - Codes `13` / `14` in the "Keluar ujian" dialog: copy the current soal (question + A-E, 1:1) and
   ask the AI in one step / copy every soal on the page and ask for all answers.
+- Code `15` in the same dialog checks GitHub for a newer release and reports the result
+  ("Sudah versi terbaru" or the install prompt) — a manual version of the automatic check.
 - image answer: `📷` in the chat captures the soal on screen and sends it to Gemini; needs a
   Gemini key (`AQ.`/`AIza`), OpenRouter free models are text-only.
 - Save every answer: one row per answered question (`time | Qn | letter | latency`) in
@@ -35,8 +37,10 @@ All rebuilds share signing cert SHA-256
 - Two providers, picked by key prefix: `AQ.…` / `AIza…` Gemini free tier (own Google account, no
   card), `sk-or-…` OpenRouter. The AI builds ship with both keys baked in, so nothing has to be
   typed.
-- Measured accuracy: 16/20 on the old PGK set. The exam is actually single-answer now; the new
-  25-question single-answer set (`test/pilihan/`) is not yet measured (free quota ran out).
+- Measured accuracy: **24/25 (96%)** on the 25-question single-answer set (`test/pilihan/`) with
+  `gemini-flash-lite-latest`, avg 4.0 s. Older PGK set scored 16/20 and no longer matches the exam.
+- If the page shows no readable question, the pill says **"Tidak ada soal"** instead of pretending
+  the exam finished. A question that is detected is answered and the pill shows its letter.
 - Exit dialog codes: `152298` leave, `11` open the AI pill, `12` toggle screen pinning
   (safety on/off). `v1` has `152298` + `12` only.
 - Offline harness `test/fake-ujian/` — mechanics test (selectors, clicking, next, target stop)
@@ -56,10 +60,9 @@ The Play-signed original cannot be updated over; uninstall it first.
 ## Known limits
 
 - None of the APKs have **been run on a physical device**. Static checks only.
-- AI accuracy is now measured on `test/ekonomi/`: 16/20 exact (80%) with `gemini-3.5-flash-lite`,
-  3 answers a correct-but-incomplete subset, ~1.7 s per question. OpenRouter free models were
-  still rate-limited (`429 free-models-per-day`).
-  (`429 free-models-per-day`). Last mixed-set sample: 7/10 @ ~0.4 s.
+- AI accuracy is measured on `test/pilihan/` (25 single-answer questions): **24/25 (96%)** with
+  `gemini-flash-lite-latest`, ~4 s per question. The one miss is `4/5 + 1/2` (answered 11/10).
+  OpenRouter free models were rate-limited (`429 free-models-per-day`) throughout.
 - `KUNCI` is a placeholder in source; the APKs embed the original key. Revoke/rotate before use.
 - The clone shares the original's icon, name and version, so two identical icons appear. The
   clone is the one with package `…jh.ai`.

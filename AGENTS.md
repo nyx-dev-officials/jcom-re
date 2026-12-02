@@ -60,8 +60,8 @@ test tools. It is not official software. It contains:
   https://aistudio.google.com/apikey.
 - the **keystore** `build/jcom-rebuild.keystore` and its password `jcomre2026` (public by design,
   for repro).
-- the exit/activation codes `152298` (exit / activation), `11`–`14` (v1-ai: pill, pin toggle,
-  copy+ask one soal, copy+ask all soal).
+- the exit/activation codes `152298` (exit / activation), `11`–`15` (v1-ai: pill, pin toggle,
+  copy+ask one soal, copy+ask all soal, manual update check).
 
 ## Releases
 
@@ -81,8 +81,12 @@ test tools. It is not official software. It contains:
 - None of the APKs have been run on a physical device (no phone connected).
 - The exam is **single answer** (pilihan ganda biasa, A–E). `panggil()` keeps only the first
   letter, so auto-solve never ticks two options. `test/pilihan/` (25 single-answer questions +
-  `probe.py`) is the set that matches the exam; it is **unmeasured** — both providers were out of
-  free quota on 2026-12-02.
+  `probe.py`) measured **24/25 (96%)** with `gemini-flash-lite-latest` on 2026-12-03, avg 4.0 s,
+  zero multi-letter replies.
+- Gemini model ids are **discovered at runtime** (`GET /v1beta/models`), because Google retires
+  models and hides them from new keys (`HTTP 404 … no longer available to new users`). The static
+  `GMODEL` ladder is only a fallback; a retired model is dropped from the cache on first 404.
+  Requests no longer send `thinkingConfig` (current lite models reject it with HTTP 400).
 - `test/ekonomi/` (20 PGK questions) measured 16/20 with `gemini-3.5-flash-lite`; kept for
   provider comparison only.
 - The AI builds answer single-answer (pilihan ganda biasa) questions and have a chat panel (`💬`,

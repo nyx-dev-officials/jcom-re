@@ -7,6 +7,9 @@ replaces the generated methods with the same body.
 Codes:
   152298  leave the exam (performHardExit)
   11      toggle the AI pill        (only when JcAiSolver is present)
+  13      copy this soal + ask the AI   (only when JcAiSolver is present)
+  14      copy all soal + ask the AI    (only when JcAiSolver is present)
+  15      check GitHub for an update    (only when JcAiSolver is present)
   12      toggle screen pinning      (startLockTask / stopLockTask)
 
 Screen pinning without device-owner provisioning shows Android's own confirmation
@@ -211,10 +214,22 @@ def kode_method(has_ai):
     const-string v0, "14"
     invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
-    if-eqz v0, :cek12
+    if-eqz v0, :cek15
 
     iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
     invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->salinSemua(Landroid/app/Activity;Landroid/webkit/WebView;)V
+
+    const/4 v0, 0x1
+    return v0
+
+    :cek15
+    const-string v0, "15"
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :cek12
+
+    iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
+    invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->cekPembaruan(Landroid/app/Activity;Landroid/webkit/WebView;)V
 
     const/4 v0, 0x1
     return v0

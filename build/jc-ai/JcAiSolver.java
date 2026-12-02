@@ -14,7 +14,6 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -28,6 +27,7 @@ import android.util.Base64;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.PixelCopy;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -40,6 +40,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -51,7 +52,11 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -103,13 +108,180 @@ public final class JcAiSolver {
             "nvidia/nemotron-3.5-lightning:free"
     };
 
-    /** Gemini free tier. 3.5 Flash-Lite measured best on the 20-question PGK set. */
+    /**
+     * Gemini model fallback ladder, cheapest first. Google retires model ids and new API keys
+     * cannot call the older ones ("no longer available to new users"), so this list is only a
+     * fallback: {@link #modelList(String)} asks the API which models the key may actually use.
+     */
     private static final String[] GMODEL = {
+            "gemini-flash-lite-latest",
             "gemini-3.5-flash-lite",
             "gemini-3.5-flash",
-            "gemini-flash-lite-latest",
-            "gemini-2.5-flash"
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-2.0-flash-lite",
+            "gemini-2.0-flash"
     };
+
+    /** Models per key, discovered once from GET /v1beta/models and reused. */
+    private static final Map<String, String[]> MODEL_CACHE = new HashMap<String, String[]>();
+
+    /**
+     * The models this key can really call. Asking the API is what makes the app survive a model
+     * being retired or withheld from new accounts; the static ladder is used only if listing
+     * fails (offline, 429, blocked).
+     */
+    private static String[] modelList(String key) {
+        String[] ada;
+        synchronized (MODEL_CACHE) {
+            ada = MODEL_CACHE.get(key);
+        }
+        if (ada != null) {
+            return ada;
+        }
+        String[] hasil = GMODEL;
+        try {
+            JSONObject o = new JSONObject(ambilModel(GEMINI + "?key=" + key));
+            JSONArray arr = o.optJSONArray("models");
+            final List<String> urut = new ArrayList<String>();
+            for (int i = 0; arr != null && i < arr.length(); i++) {
+                JSONObject m = arr.optJSONObject(i);
+                if (m == null) {
+                    continue;
+                }
+                String nama = m.optString("name", "");
+                if (nama.startsWith("models/")) {
+                    nama = nama.substring(7);
+                }
+                if (!nama.startsWith("gemini") || !bisaTeks(m)) {
+                    continue;
+                }
+                if (nama.indexOf("embedding") >= 0 || nama.indexOf("-tts") >= 0
+                        || nama.indexOf("image") >= 0 || nama.indexOf("aqa") >= 0
+                        || nama.indexOf("-live") >= 0 || nama.indexOf("transcribe") >= 0
+                        || nama.indexOf("computer-use") >= 0 || nama.indexOf("robotics") >= 0
+                        || nama.indexOf("nano-banana") >= 0 || nama.indexOf("omni") >= 0
+                        || nama.indexOf("customtools") >= 0) {
+                    continue;
+                }
+                urut.add(nama);
+            }
+            if (urut.size() > 0) {
+                urutModel(urut);
+                hasil = urut.toArray(new String[urut.size()]);
+            }
+        } catch (Throwable t) {
+            hasil = GMODEL;
+        }
+        if (hasil != GMODEL) {
+            // only remember a real answer: a temporary 429 must not freeze the fallback list
+            synchronized (MODEL_CACHE) {
+                MODEL_CACHE.put(key, hasil);
+            }
+        }
+        return hasil;
+    }
+
+    private static boolean bisaTeks(JSONObject m) {
+        JSONArray met = m.optJSONArray("supportedGenerationMethods");
+        for (int i = 0; met != null && i < met.length(); i++) {
+            if ("generateContent".equals(met.optString(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cheap and current first: the rolling `-latest` lite alias, then lite, then flash, then the
+     * rest; newer versions before older; stable before preview.
+     */
+    private static void urutModel(List<String> l) {
+        Collections.sort(l, new Comparator<String>() {
+            public int compare(String a, String b) {
+                int ka = kelasModel(a);
+                int kb = kelasModel(b);
+                if (ka != kb) {
+                    return ka - kb;
+                }
+                int va = versiModel(a);
+                int vb = versiModel(b);
+                if (va != vb) {
+                    return vb - va;
+                }
+                boolean pa = pratilik(a);
+                boolean pb = pratilik(b);
+                if (pa != pb) {
+                    return pa ? 1 : -1;
+                }
+                return a.compareTo(b);
+            }
+        });
+    }
+
+    private static int kelasModel(String m) {
+        if ("gemini-flash-lite-latest".equals(m)) {
+            return 0;
+        }
+        if (m.indexOf("lite") >= 0) {
+            return 1;
+        }
+        if (m.indexOf("flash") >= 0) {
+            return 2;
+        }
+        return 3;
+    }
+
+    private static boolean pratilik(String m) {
+        return m.indexOf("preview") >= 0 || m.indexOf("experimental") >= 0;
+    }
+
+    /** "gemini-3.5-flash" -> 35, "gemini-flash-lite-latest" -> 999, unknown -> 0. */
+    private static int versiModel(String m) {
+        if (m.indexOf("latest") >= 0) {
+            return 999;
+        }
+        int i = m.indexOf("gemini-");
+        if (i < 0) {
+            return 0;
+        }
+        int mulai = i + 7;
+        int akhir = m.indexOf('-', mulai);
+        String v = akhir > mulai ? m.substring(mulai, akhir) : m.substring(mulai);
+        int titik = v.indexOf('.');
+        try {
+            if (titik > 0) {
+                return Integer.parseInt(v.substring(0, titik)) * 10
+                        + Integer.parseInt(v.substring(titik + 1));
+            }
+            return Integer.parseInt(v) * 10;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** Plain GET, not tracked by `koneksi` so it cannot be aborted by tutup(). */
+    private static String ambilModel(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setRequestMethod("GET");
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("Accept", "application/json");
+            int code = c.getResponseCode();
+            if (code >= 400) {
+                drain(c);
+                throw new Exception("HTTP " + code);
+            }
+            return baca(c.getInputStream());
+        } finally {
+            try {
+                c.disconnect();
+            } catch (Throwable t) {
+                // ignore
+            }
+        }
+    }
 
     /**
      * Default keys. The runtime dialog (prefs "jc_ai"/"keys") overrides these.
@@ -342,6 +514,19 @@ public final class JcAiSolver {
             "https://api.github.com/repos/nyx-dev-officials/jcom-re/releases/latest";
 
     private static void cekUpdate() {
+        cekUpdate(false);
+    }
+
+    /**
+     * Exit-dialog code `15`: check GitHub now, without needing the pill to be open first.
+     * Unlike the quiet automatic check, this one always reports something.
+     */
+    public static void cekPembaruan(Activity a, WebView w) {
+        siap(a, w);
+        cekUpdate(true);
+    }
+
+    private static void cekUpdate(final boolean manual) {
         if (akt == null) {
             return;
         }
@@ -350,18 +535,22 @@ public final class JcAiSolver {
                 try {
                     String txt = ambil(API_RILIS);
                     if (txt == null || txt.length() == 0) {
+                        laporUpdate(manual, "Tidak bisa cek update");
                         return;
                     }
                     JSONObject o = new JSONObject(txt);
                     if (o.optBoolean("draft", false) || o.optBoolean("prerelease", false)) {
+                        laporUpdate(manual, "Belum ada rilis stabil");
                         return;
                     }
                     final String tag = o.optString("tag_name", "");
                     if (angkaVersi(tag) <= versiTerpasang()) {
+                        laporUpdate(manual, "Sudah versi terbaru (" + tag + ")");
                         return;
                     }
                     final String url = pilihAset(o.optJSONArray("assets"));
                     if (url == null) {
+                        laporUpdate(manual, "Rilis tanpa APK");
                         return;
                     }
                     UI.post(new Runnable() {
@@ -370,12 +559,28 @@ public final class JcAiSolver {
                         }
                     });
                 } catch (Throwable t) {
-                    // offline, 403 rate limit, malformed JSON: no update prompt
+                    // offline, 403 rate limit, malformed JSON
+                    laporUpdate(manual, "Tidak bisa cek update");
                 }
             }
         });
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Only the manual (`15`) check talks back; the automatic one stays silent. */
+    private static void laporUpdate(boolean manual, String pesan) {
+        if (!manual) {
+            return;
+        }
+        final String p = pesan;
+        UI.post(new Runnable() {
+            public void run() {
+                if (akt != null) {
+                    Toast.makeText(akt, p, Toast.LENGTH_LONG).show();
+                }
+            }
+        });
     }
 
     /** "v31.0-r1" -> 31, "v32" -> 32, junk -> 0. */
@@ -1182,32 +1387,130 @@ public final class JcAiSolver {
             + "lalu jawab satu huruf A-E di awal balasan, baru paling banyak satu kalimat alasan. "
             + "Bahasa Indonesia.";
 
-    /** 📷: capture the WebView, send the image to Gemini, show the answer in the chat. */
+    /**
+     * 📷: screenshot the soal, send the image to Gemini, show the answer in the chat.
+     *
+     * PixelCopy is used instead of View.draw(Canvas): a hardware-accelerated WebView often
+     * draws blank into a software canvas, which used to send a white picture to the model.
+     */
     private static void gambarSoal() {
         if (akt == null || web == null) {
             return;
         }
         final float d = akt.getResources().getDisplayMetrics().density;
-        byte[] jpg = null;
         try {
-            int w = web.getWidth();
-            int h = web.getHeight();
-            if (w > 0 && h > 0) {
-                Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                web.draw(new Canvas(bm));
-                int nw = 900;
+            View akar = akt.getWindow().getDecorView();
+            final int w = akar.getWidth();
+            final int h = akar.getHeight();
+            if (w <= 0 || h <= 0) {
+                gambarGagal(d);
+                return;
+            }
+            final Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            PixelCopy.request(akt.getWindow(), bm, new PixelCopy.OnPixelCopyFinishedListener() {
+                public void onPixelCopyFinished(int hasil) {
+                    Bitmap soalBm = hasil == PixelCopy.SUCCESS ? potongSoal(bm) : null;
+                    if (soalBm != bm) {
+                        bm.recycle();
+                    }
+                    if (soalBm == null) {
+                        gambarGagal(d);
+                        return;
+                    }
+                    kirimGambar(soalBm, d);
+                }
+            }, new Handler(Looper.getMainLooper()));
+        } catch (Throwable t) {
+            gambarGagal(d);
+        }
+    }
+
+    private static void gambarGagal(float d) {
+        if (chatIsi == null) {
+            chat(null, false);
+        }
+        if (chatIsi != null) {
+            gelembung(chatIsi, "Gagal mengambil gambar soal.", false, d);
+        }
+    }
+
+    /** Crop the window screenshot down to the WebView, so the pill is not in the picture. */
+    private static Bitmap potongSoal(Bitmap bm) {
+        try {
+            int[] loc = new int[2];
+            web.getLocationInWindow(loc);
+            int x = Math.max(0, loc[0]);
+            int y = Math.max(0, loc[1]);
+            int w = Math.min(web.getWidth(), bm.getWidth() - x);
+            int h = Math.min(web.getHeight(), bm.getHeight() - y);
+            if (w < 120 || h < 120) {
+                return bm;
+            }
+            return Bitmap.createBitmap(bm, x, y, w, h);
+        } catch (Throwable t) {
+            return bm;
+        }
+    }
+
+    /** True when the capture is a blank page (uniform colour), which Gemini cannot read. */
+    private static boolean kosong(Bitmap b) {
+        int w = b.getWidth();
+        int h = b.getHeight();
+        int total = w * h;
+        if (total <= 0) {
+            return true;
+        }
+        int awal = b.getPixel(0, 0);
+        int langkah = Math.max(1, total / 4000);
+        int n = 0;
+        int beda = 0;
+        for (int i = 0; i < total; i += langkah) {
+            int p = b.getPixel(i % w, i / w);
+            n++;
+            if (Math.abs(((p >> 16) & 0xff) - ((awal >> 16) & 0xff)) > 12
+                    || Math.abs(((p >> 8) & 0xff) - ((awal >> 8) & 0xff)) > 12
+                    || Math.abs((p & 0xff) - (awal & 0xff)) > 12) {
+                beda++;
+            }
+        }
+        return n > 0 && beda * 100 / n < 2;
+    }
+
+    private static void kirimGambar(Bitmap soal, float d) {
+        byte[] jpg = null;
+        boolean polos = kosong(soal);
+        try {
+            if (!polos) {
+                int w = soal.getWidth();
+                int h = soal.getHeight();
+                int nw = Math.min(1100, Math.max(600, w));
                 int nh = Math.max(1, h * nw / w);
-                Bitmap sc = Bitmap.createScaledBitmap(bm, nw, nh, true);
+                Bitmap sc = Bitmap.createScaledBitmap(soal, nw, nh, true);
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
-                sc.compress(Bitmap.CompressFormat.JPEG, 75, o);
+                sc.compress(Bitmap.CompressFormat.JPEG, 78, o);
                 jpg = o.toByteArray();
-                bm.recycle();
-                sc.recycle();
+                if (sc != soal) {
+                    sc.recycle();
+                }
             }
         } catch (Throwable t) {
             jpg = null;
+        } finally {
+            soal.recycle();
         }
-        if (jpg == null || jpg.length < 1024) {
+        if (polos) {
+            if (chatIsi == null) {
+                chat(null, false);
+            }
+            if (chatIsi != null) {
+                gelembung(chatIsi, "Layar soal belum tampil, coba lagi.", false, d);
+            }
+            return;
+        }
+        if (jpg == null || jpg.length < 2048) {
+            if (chatIsi == null) {
+                chat(null, false);
+            }
             if (chatIsi != null) {
                 gelembung(chatIsi, "Gagal mengambil gambar soal.", false, d);
             }
@@ -1253,9 +1556,10 @@ public final class JcAiSolver {
                 continue;
             }
             adaGemini = true;
-            for (int m = 0; m < GMODEL.length; m++) {
+            String[] model = modelList(key);
+            for (int m = 0; m < model.length; m++) {
                 try {
-                    String txt = post(GEMINI + GMODEL[m] + ":generateContent?key=" + key,
+                    String txt = post(GEMINI + model[m] + ":generateContent?key=" + key,
                             badanGambar(sistem, b64, maxTok), new String[0]);
                     String t = teksGemini(txt);
                     if (t != null && t.trim().length() > 0) {
@@ -1264,6 +1568,7 @@ public final class JcAiSolver {
                     terakhir = new Pindah("empty");
                 } catch (Throwable e) {
                     terakhir = new Pindah(String.valueOf(e.getMessage()));
+                    pensiun(key, model[m], e.getMessage());
                 }
             }
         }
@@ -1289,7 +1594,7 @@ public final class JcAiSolver {
         JSONObject gc = new JSONObject();
         gc.put("temperature", 0);
         gc.put("maxOutputTokens", maxTok);
-        gc.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));
+        // No thinkingConfig: current lite models reject it with HTTP 400.
         o.put("generationConfig", gc);
         return o.toString();
     }
@@ -1389,7 +1694,8 @@ public final class JcAiSolver {
         }
 
         if (opsi.length < 2 || soal.length() < 3) {
-            henti("Done", HIJAU);
+            // No question on screen: say so instead of pretending the exam is finished.
+            henti("Tidak ada soal", KUNING);
             return;
         }
         if (targetSoal > 0 && dijawab >= targetSoal) {
@@ -1548,8 +1854,9 @@ public final class JcAiSolver {
                 }
                 boolean ok = v != null && v.indexOf("ok") >= 0;
                 if (!ok || (targetSoal > 0 && dijawab >= targetSoal)) {
-                    henti(targetSoal > 0 && dijawab >= targetSoal
-                            ? ("Done " + dijawab + " soal") : "Done", HIJAU);
+                    boolean pasTarget = targetSoal > 0 && dijawab >= targetSoal;
+                    henti(pasTarget || dijawab > 0
+                            ? ("Done " + dijawab + " soal") : "Tidak ada soal", HIJAU);
                     return;
                 }
                 atur("Next", BIRU);
@@ -1593,7 +1900,8 @@ public final class JcAiSolver {
                         }
                         if (++tungguCoba >= 10) {
                             if (++macet >= 2) {
-                                henti("Done", HIJAU);
+                                henti(dijawab > 0 ? ("Done " + dijawab + " soal")
+                                        : "Tidak ada soal", HIJAU);
                             } else {
                                 langkah(g);
                             }
@@ -1722,11 +2030,20 @@ public final class JcAiSolver {
     private static String sekaliGemini(String key, String sistem, String prompt, int maxTok)
             throws Exception {
         Exception terakhir = null;
-        for (int i = 0; i < GMODEL.length; i++) {
+        String[] model = modelList(key);
+        for (int i = 0; i < model.length; i++) {
             try {
-                return satuGemini(key, GMODEL[i], sistem, prompt, maxTok);
+                String h = satuGemini(key, model[i], sistem, prompt, maxTok);
+                if (h != null && h.trim().length() > 0) {
+                    return h;
+                }
+                terakhir = new Pindah("empty");
             } catch (Pindah p) {
                 terakhir = p;
+                pensiun(key, model[i], p.getMessage());
+            } catch (Exception e) {
+                terakhir = e;
+                pensiun(key, model[i], e.getMessage());
             }
         }
         if (terakhir != null) {
@@ -1735,20 +2052,49 @@ public final class JcAiSolver {
         return null;
     }
 
+    /**
+     * Google answers HTTP 404 "no longer available to new users" for models the account may not
+     * call. Drop it from the cached list so every later question does not pay for the 404 first.
+     */
+    private static void pensiun(String key, String model, String pesan) {
+        if (pesan == null || pesan.indexOf("no longer available") < 0) {
+            return;
+        }
+        synchronized (MODEL_CACHE) {
+            String[] lama = MODEL_CACHE.get(key);
+            if (lama == null) {
+                return;
+            }
+            List<String> sisa = new ArrayList<String>();
+            for (int i = 0; i < lama.length; i++) {
+                if (!lama[i].equals(model)) {
+                    sisa.add(lama[i]);
+                }
+            }
+            if (sisa.size() > 0) {
+                MODEL_CACHE.put(key, sisa.toArray(new String[sisa.size()]));
+            }
+        }
+    }
+
     private static String satuGemini(String key, String model, String sistem, String prompt,
             int maxTok) throws Exception {
         String url = GEMINI + model + ":generateContent?key=" + key;
-        String txt;
+        // Current lite models reject thinkingConfig with HTTP 400, so ask without it first.
+        // Only if the reply comes back empty (a reasoning model spent the 12 tokens thinking)
+        // retry the same model with thinking switched off.
         try {
-            txt = post(url, badanGemini(sistem, prompt, maxTok, true), new String[0]);
+            String t = teksGemini(post(url, badanGemini(sistem, prompt, maxTok, false),
+                    new String[0]));
+            if (t != null && t.trim().length() > 0) {
+                return t;
+            }
         } catch (Exception e) {
-            // 2.0 Flash rejects thinkingConfig; retry the same model without it.
             if (String.valueOf(e.getMessage()).indexOf("HTTP 400") < 0) {
                 throw new Pindah(e.getMessage());
             }
-            txt = post(url, badanGemini(sistem, prompt, maxTok, false), new String[0]);
         }
-        return teksGemini(txt);
+        return teksGemini(post(url, badanGemini(sistem, prompt, maxTok, true), new String[0]));
     }
 
     /** One POST, connection kept in `koneksi` so tutup() can abort it. */

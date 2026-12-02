@@ -19,6 +19,7 @@ Type in the "Keluar ujian" dialog:
 | `11` | toggle the floating AI pill (open ⇄ close + reset) |
 | `13` | copy the current soal 1:1 (question + A-E) to the clipboard **and** send it to the AI |
 | `14` | copy every soal on the page and ask for all answers in one message (slower) |
+| `15` | check GitHub for a newer release now; always reports ("Sudah versi terbaru" / update dialog) |
 | `12` | toggle the safety pin: `startLockTask()` ⇄ `stopLockTask()`, with a toast |
 | `152298` | real exit (`performHardExit`) |
 | other | toast "Kode salah. Hubungi pengawas untuk keluar." |
@@ -37,7 +38,9 @@ A 224×44 dp `LinearLayout` built in code (no layout XML, no new resource ids): 
 radius, 1 px stroke, 10 dp elevation, added to the activity decor view (not a system overlay).
 Draggable, clamped to the screen.
 
-- dot + text: `Ready` / `Q12/50 24pt` / `Next` / `Done 40 soal` / `Error` / `Paused`
+- dot + text: `Ready` / `Q12/50 24pt` / `Next` / `Done 40 soal` / `Tidak ada soal` / `Error` /
+  `Paused`. `Tidak ada soal` means the page had no readable question (not the same as finishing):
+  auto-solve never clicks Next into the unknown when a question cannot be parsed.
 - `💬` opens **Tanya AI**: a custom `Dialog` (not an `AlertDialog`) themed in the school's navy
   and gold — `#0E2246` panel, `#C9A227` user bubbles and send button, `#16294A` AI bubbles. Header
   has `⤢` to expand to fullscreen (`⤡` shrinks back) and `✕` to close. Message list, input box,
@@ -47,10 +50,14 @@ Draggable, clamped to the screen.
   opens the key dialog, so a Gemini key can be added even though OpenRouter is baked in.
 - `13` (exit dialog) copies the current soal 1:1 and sends it to the chat automatically; `14`
   copies every soal block on the page and asks for all answers in one message (larger token cap).
-- **Image input**: `📷` in the chat captures the WebView (`web.draw()`), scales it to 900 px wide,
-  JPEG 75, and sends it to Gemini as `inline_data` (text parts stay text-only). The answer shows
-  in the chat. OpenRouter keys cannot do this — the app says "butuh key Gemini" instead of failing
-  silently. Chat cap 220 tokens, 800 for code `14`.
+  `15` runs the update check on demand (`cekPembaruan()` → `cekUpdate(true)`), attaches the
+  activity with `siap()` first so it works before the pill has ever been opened, and reports via
+  Toast when there is nothing new; the automatic check stays silent.
+- **Image input**: `📷` screenshots the soal with `PixelCopy` (whole window, cropped to the
+  WebView, so a hardware-accelerated WebView cannot come back blank the way `View.draw(Canvas)`
+  does), scales to 600–1100 px wide, JPEG 78, and sends it to Gemini as `inline_data`. A uniform
+  (blank) capture is refused before sending. OpenRouter keys cannot do this — the app says
+  "butuh key Gemini" instead of failing silently. Chat cap 220 tokens, 800 for code `14`.
 - **Long-press the dot** shows "Jawaban tersimpan": one line per answered question
   (`time | Qn | letter | ms`), written to `filesDir/jc_answers.txt` by `catat()`. "Hapus" clears
   it. No network, no permission.
@@ -102,12 +109,29 @@ Headers: `Authorization: Bearer <key>`, `HTTP-Referer: https://jcom-v1.local`,
 
 `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent?key=<key>`
 
-Keys start with `AQ.` (new AI Studio format) or `AIza`. Models tried in order:
-`gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-flash-lite-latest`, `gemini-2.5-flash`.
-`temperature 0`, `maxOutputTokens 12`, `thinkingConfig.thinkingBudget 0`. A model that rejects
-`thinkingConfig` is retried once without it; 400/404/503 moves to the next model.
+Keys start with `AQ.` (new AI Studio format) or `AIza`. The model list is **not hardcoded**: on the
+first request the app calls `GET /v1beta/models?key=…`, keeps the entries that advertise
+`generateContent`, drops non-chat models (embedding, tts, image, aqa, live, transcribe,
+computer-use, robotics, nano-banana, omni, customtools), and sorts them
+`gemini-flash-lite-latest` → lite → flash → rest, newest version first, stable before preview.
+That is what survives Google retiring a model or withholding it from new accounts
+(`HTTP 404 … no longer available to new users`): the model is removed from the cached list on the
+first such answer, so later questions do not pay for it again. The static ladder
+(`GMODEL` in `JcAiSolver.java`) is only a fallback when listing fails (offline, 429).
+`temperature 0`, `maxOutputTokens 12`, no `thinkingConfig` (current lite models reject it with
+HTTP 400); if a reply comes back empty the same model is retried once with
+`thinkingConfig.thinkingBudget 0`. 400/404/503 moves to the next model, 429 rotates the key.
 
-Measured 2026-12-02 on `test/ekonomi/` (20 PGK questions, manual key):
+Measured 2026-12-03 on `test/pilihan/` (25 single-answer questions, manual key):
+
+| model | exact | avg latency |
+|---|---|---|
+| `gemini-flash-lite-latest` | **24/25 (96%)** | 4.0 s |
+| `gemini-3.5-flash-lite` | same set, retired/hidden for some keys | — |
+| `gemini-2.5-flash-lite` | — | HTTP 404, "no longer available to new users" |
+
+The single miss is `4/5 + 1/2`: the model answered `11/10` instead of `13/10`. Older numbers on
+`test/ekonomi/` (20 PGK questions, `gemini-3.5-flash-lite`):
 
 | model | exact | partial | avg latency |
 |---|---|---|---|
@@ -196,9 +220,10 @@ If a different CBT theme is used, the two places to adjust are `JS_BACA` (option
 
 - The real exam is **single answer** (pilihan ganda biasa). `test/pilihan/` holds 25 such
   questions and `probe.py` asks them exactly the way the app now does (one letter, cap 12).
-  **Not measured yet**: both providers were out of quota on 2026-12-02 — Gemini returned 429
-  `quota exceeded`, OpenRouter `429 free-models-per-day`. The parsing rule was checked offline
-  (`B`, `B.`, `Jawaban: C karena…`, `A,C,D` → `A`, `ACD` → `A`, empty → fail).
+  Measured 2026-12-03 with `gemini-flash-lite-latest`: **24/25 (96%)**, avg 4.0 s, 0 replies with
+  more than one letter. The miss is the fraction sum above.
+- The parsing rule is also checked offline (`B`, `B.`, `Jawaban: C karena…`, `A,C,D` → `A`,
+  `ACD` → `A`, empty → fail).
 - The older `test/ekonomi/` 20-question PGK set measured 16/20 with `gemini-3.5-flash-lite`;
   it no longer matches the exam shape and is kept only for provider comparison.
 - Free-tier quota: Gemini ~250 requests/day per key, OpenRouter with 0 credits a few dozen. The

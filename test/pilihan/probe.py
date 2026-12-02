@@ -15,7 +15,8 @@ import json, os, re, ssl, sys, time, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 GBASE = 'https://generativelanguage.googleapis.com/v1beta/models/'
-GMODEL = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest']
+GMODEL = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite',
+          'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash']
 OR_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions'
 ORMODEL = ['nvidia/nemotron-3.5-super-vl:free']
 
@@ -23,7 +24,12 @@ SISTEM = ('You are an Indonesian SMA exam solver. The question has exactly ONE c
           'Reply with exactly one uppercase letter A, B, C, D or E and nothing else: no second '
           'letter, no punctuation, no explanation, no restating the question.')
 
-KEY = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('OPENROUTER_KEY', '')
+_args = sys.argv[1:]
+if _args and _args[0].isdigit():
+    _args = [''] + _args
+KEY = _args[0] if len(_args) > 0 else ''
+if not KEY:
+    KEY = os.environ.get('OPENROUTER_KEY', '')
 if not KEY:
     kf = os.path.join(ROOT, 'build', 'jc-ai', 'openrouter.key')
     if os.path.exists(kf):
@@ -64,10 +70,8 @@ def all_letters(txt):
 def gemini(model, user):
     body = {
         'contents': [{'role': 'user', 'parts': [{'text': SISTEM + '\n\n' + user}]}],
-        'generationConfig': {
-            'temperature': 0, 'maxOutputTokens': 12,
-            'thinkingConfig': {'thinkingBudget': 0},
-        },
+        # No thinkingConfig: current lite models reject it with HTTP 400.
+        'generationConfig': {'temperature': 0, 'maxOutputTokens': 12},
     }
     data = json.dumps(body).encode()
     url = GBASE + model + ':generateContent?key=' + KEY
