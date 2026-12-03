@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,608,579 | `02f47d2019d60a2bc7a04778e0d278a2` |
-| `build/jcom-v1-ai-signed.apk` | 32,670,019 | `0e22b6aba0f060adde3bc177e450c3cd` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,670,019 | `ec2f1f9113bbd9167e22317333ff3f3d` |
+| `build/jcom-v1-ai-signed.apk` | 32,690,499 | `0e22b6aba0f060adde3bc177e450c3cd` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,690,499 | `ec2f1f9113bbd9167e22317333ff3f3d` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
