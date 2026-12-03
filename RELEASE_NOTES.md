@@ -1,6 +1,6 @@
-# JCom Droid Sekolah rebuild - v32.0-r1
+# JCom Droid Sekolah rebuild - v33.0-r1
 
-Rebuilt v32.0 (`versionCode 32`) with an optional AI exam solver and an offline CBT test
+Rebuilt v33.0 (`versionCode 33`) with an optional AI exam solver and an offline CBT test
 harness. Unofficial; see the disclaimer in the README.
 
 ## Assets
@@ -53,10 +53,11 @@ All rebuilds share signing cert SHA-256
   `probe_gemini.py` / `ekonomi.html` for measuring real accuracy.
 - Clone variant with its own app ID so it can coexist with plain v1.
 
-## UI rework (rebuilt 2026-12-03, same tag and `versionCode`)
+## UI rework (v33.0-r1)
 
 Only `JcAiSolver.java` and `patch_pin_toggle.py` changed; the exam page, activation, launcher,
-updater, answer log and every solver path are untouched.
+updater, answer log and every solver path are untouched. `versionCode` is 33 so the update is
+actually offered to an installed 32.
 
 - **Tanya AI** is now a bottom-centred dark glass panel (90% × 42%, 24 dp radius) that grows from
 the `💬` button in ~560 ms, with a real blurred snapshot of the CBT page behind it on API 31+
