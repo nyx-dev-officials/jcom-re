@@ -308,20 +308,20 @@ public final class JcAiSolver {
             "sk-or-v1-ISI_KEY_OPENROUTER_KAMU"
     };
 
-    private static final int HIJAU = 0xFF32D74B;
-    private static final int BIRU = 0xFF60A5FA;
-    private static final int MERAH = 0xFFFF6961;
-    private static final int KUNING = 0xFFFBBF24;
-    private static final int ABU = 0xFF9CA3AF;
+    private static final int HIJAU = 0xCC30D158;
+    private static final int BIRU = 0xFF0A84FF;
+    private static final int MERAH = 0xFFFF453A;
+    private static final int KUNING = 0xFFFFD60A;
+    private static final int ABU = 0xFF8E8E93;
 
-    // ---- liquid-glass tokens: dark, neutral, no blue panel, no gold, no neon ----
-    private static final int KACA = 0xC714161A;       // panel fill @78%
-    private static final int RIM_ATAS = 0x38FFFFFF;   // rim top @22%
-    private static final int RIM_BAWAH = 0x0FFFFFFF;  // rim bottom @6%
-    private static final int GARIS = 0x14FFFFFF;      // inner hairline @8%
-    private static final int T_UTAMA = 0xFFF5F5F7;
+    // ---- Apple dark vibrancy glass: stealthy, crisp at low brightness ----
+    private static final int KACA = 0x82161618;       // iOS dark glass @51%
+    private static final int RIM_ATAS = 0x16FFFFFF;   // hairline rim top @9%
+    private static final int RIM_BAWAH = 0x05FFFFFF;  // hairline rim bottom @2%
+    private static final int GARIS = 0x0CFFFFFF;      // inner specular @5%
+    private static final int T_UTAMA = 0xFFF2F2F7;
     private static final int T_BADAN = 0xFFE5E5EA;
-    private static final int T_REDUP = 0xFF98989D;
+    private static final int T_REDUP = 0xFF8E8E93;
     private static final int T_SUB = 0xFFD1D1D6;
     private static final int AKSI = 0xE6FFFFFF;       // primary action @90%
     private static final int AKSI_TEKS = 0xFF0A0A0C;
@@ -2194,8 +2194,12 @@ public final class JcAiSolver {
         siap(a, w);
         bacaSoal(new SoalCb() {
             public void dapat(final String teks) {
-                if (teks == null) {
-                    atur("Soal tidak terbaca", MERAH);
+                if (teks == null || teks.trim().length() < 3) {
+                    UI.post(new Runnable() {
+                        public void run() {
+                            gambarSoal();
+                        }
+                    });
                     return;
                 }
                 salinPapan(teks);
@@ -2806,7 +2810,7 @@ public final class JcAiSolver {
                     nomor = n;
                 }
                 if (!dariTeks(teks) || opsi.length < 2 || soal.length() < 3) {
-                    henti("Tidak ada soal", KUNING);
+                    tanyaGambar(g);
                     return;
                 }
                 atur(posisi(), BIRU);
@@ -2894,11 +2898,23 @@ public final class JcAiSolver {
         mulaiTanya = System.currentTimeMillis();
         pekerja = new Thread(new Runnable() {
             public void run() {
-                String hasil;
-                try {
-                    hasil = kirimAi(prompt);
-                } catch (Throwable t) {
-                    hasil = null;
+                String hasil = null;
+                for (int coba = 0; coba < 2 && jalan && g == gen; coba++) {
+                    try {
+                        hasil = kirimAi(prompt);
+                    } catch (Throwable t) {
+                        hasil = null;
+                    }
+                    if (hasil != null) {
+                        break;
+                    }
+                    if (coba == 0) {
+                        try {
+                            Thread.sleep(800L);
+                        } catch (InterruptedException ignored) {
+                            break;
+                        }
+                    }
                 }
                 final String h = hasil;
                 UI.post(new Runnable() {
@@ -2916,6 +2932,111 @@ public final class JcAiSolver {
             }
         });
         pekerja.start();
+    }
+
+    /**
+     * Image fallback for auto-solve: when DOM text is empty or unparseable (e.g. image-only soal),
+     * capture the WebView with PixelCopy and ask Gemini for a single A-E letter.
+     */
+    private static void tanyaGambar(final int g) {
+        if (akt == null || web == null) {
+            henti("Tidak ada soal", KUNING);
+            return;
+        }
+        try {
+            View akar = akt.getWindow().getDecorView();
+            final int w = akar.getWidth();
+            final int h = akar.getHeight();
+            if (w <= 0 || h <= 0) {
+                henti("Tidak ada soal", KUNING);
+                return;
+            }
+            atur(posisi(), BIRU);
+            final Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            PixelCopy.request(akt.getWindow(), bm, new PixelCopy.OnPixelCopyFinishedListener() {
+                public void onPixelCopyFinished(int hasil) {
+                    if (!jalan || g != gen) {
+                        bm.recycle();
+                        return;
+                    }
+                    Bitmap soalBm = hasil == PixelCopy.SUCCESS ? potongSoal(bm) : null;
+                    if (soalBm != bm) {
+                        bm.recycle();
+                    }
+                    if (soalBm == null) {
+                        henti("Tidak ada soal", KUNING);
+                        return;
+                    }
+                    byte[] jpg = null;
+                    boolean polos = kosong(soalBm);
+                    try {
+                        if (!polos) {
+                            int sw = soalBm.getWidth();
+                            int sh = soalBm.getHeight();
+                            int nw = Math.min(1100, Math.max(600, sw));
+                            int nh = Math.max(1, sh * nw / sw);
+                            Bitmap sc = Bitmap.createScaledBitmap(soalBm, nw, nh, true);
+                            ByteArrayOutputStream o = new ByteArrayOutputStream();
+                            sc.compress(Bitmap.CompressFormat.JPEG, 78, o);
+                            jpg = o.toByteArray();
+                            if (sc != soalBm) {
+                                sc.recycle();
+                            }
+                        }
+                    } catch (Throwable t) {
+                        jpg = null;
+                    } finally {
+                        soalBm.recycle();
+                    }
+                    if (polos || jpg == null || jpg.length < 2048) {
+                        henti("Tidak ada soal", KUNING);
+                        return;
+                    }
+                    final String b64 = Base64.encodeToString(jpg, Base64.NO_WRAP);
+                    mulaiTanya = System.currentTimeMillis();
+                    pekerja = new Thread(new Runnable() {
+                        public void run() {
+                            String hasilAi = null;
+                            for (int coba = 0; coba < 2 && jalan && g == gen; coba++) {
+                                try {
+                                    String raw = panggilGambar(SISTEM, b64, 40);
+                                    String s = satuHuruf(raw);
+                                    if (s.length() > 0) {
+                                        hasilAi = s;
+                                        break;
+                                    }
+                                } catch (Throwable t) {
+                                    hasilAi = null;
+                                }
+                                if (coba == 0) {
+                                    try {
+                                        Thread.sleep(800L);
+                                    } catch (InterruptedException ignored) {
+                                        break;
+                                    }
+                                }
+                            }
+                            final String h = hasilAi;
+                            UI.post(new Runnable() {
+                                public void run() {
+                                    if (!jalan || g != gen) {
+                                        return;
+                                    }
+                                    if (h == null) {
+                                        henti("Error", MERAH);
+                                        return;
+                                    }
+                                    pilih(h, g);
+                                }
+                            });
+                        }
+                    });
+                    pekerja.start();
+                }
+            }, new Handler(Looper.getMainLooper()));
+        } catch (Throwable t) {
+            henti("Tidak ada soal", KUNING);
+        }
     }
 
     private static void pilih(String set, int g) {

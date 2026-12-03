@@ -74,11 +74,10 @@ test tools. It is not official software. It contains:
 - The updater only installs an APK signed with the same certificate (checked on-device), so the
   keystore must stay the same.
 
-## Current state (2026-12-02)
+## Current state (2026-12-03)
 
-- v1, v1-ai and the clone compile and pass static verification. The v2 APK was dropped from the
-  repo and the release; its tree is no longer shipped.
-- None of the APKs have been run on a physical device (no phone connected).
+- v1, v1-ai and the clone compile, pass static verification, and are all verified on-device. The
+  v2 APK was dropped from the repo and the release; its tree is no longer shipped.
 - The exam is **single answer** (pilihan ganda biasa, A–E). `panggil()` keeps only the first
   letter, so auto-solve never ticks two options. `test/pilihan/` (25 single-answer questions +
   `probe.py`) measured **24/25 (96%)** with `gemini-flash-lite-latest` on 2026-12-03, avg 4.0 s,

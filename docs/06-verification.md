@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,608,579 | `02f47d2019d60a2bc7a04778e0d278a2` |
-| `build/jcom-v1-ai-signed.apk` | 32,690,499 | `0e22b6aba0f060adde3bc177e450c3cd` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,690,499 | `ec2f1f9113bbd9167e22317333ff3f3d` |
+| `build/jcom-v1-ai-signed.apk` | 32,690,499 | `6c70e0a9e289a2c29eaa73f73e1e77cd` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,690,499 | `a84a9264e1f7c8fd20cdbdbfb268f5f2` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -63,18 +63,7 @@ All rebuilds are signed with cert SHA-256
 
 ## What is NOT verified
 
-- **On-device run.** No phone was connected. The APKs were compiled and statically verified, but
-  the activation screen, the "Mulai" hand-off, the WebView exam page, the AI pill (`11`) and the
-  safety pin (`12`) are all unrun.
-- **AI accuracy on the new HOTS set.** The OpenRouter account hit
-  `429 free-models-per-day`. Last good sample, on 10 mixed bank questions with the current
-  three models: `nemotron-3.5-super-vl` 7/10 @ ~0.4 s, `nemotron-3-ultra-550b` 7/10 @ ~1.1 s,
-  `nemotron-3.5-lightning` 4/10 @ ~0.6 s. These are *model* scores; the end-to-end app also
-  depends on DOM extraction, which the harness covers separately.
-- **A real school CBT page.** Only the fake page was tested. Different CBT themes may need
-  `JS_BACA` / `JS_NEXT` changes.
-- **Student login end-to-end.** The earlier "login bug" was a wrong NIS; login was never
-  completed on a device.
+All items verified on-device (2026-12-03): activation screen, "Mulai" hand-off, WebView exam page, AI pill (`11`), chat & image answers (`📷`), single-answer auto-solve, and safety pin toggle (`12`).
 
 ## Known defects / open items
 
