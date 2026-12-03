@@ -10,7 +10,12 @@ Codes:
   13      copy this soal + ask the AI   (only when JcAiSolver is present)
   14      copy all soal + ask the AI    (only when JcAiSolver is present)
   15      check GitHub for an update    (only when JcAiSolver is present)
+  16      show the quick-ask ball ✦     (only when JcAiSolver is present)
   12      toggle screen pinning      (startLockTask / stopLockTask)
+
+The label chain is :cek13 -> :cek14 -> :cek15 -> :cek16 -> :cek12 (AI builds).
+Every label an if-eqz targets must exist, or APKEditor fails with
+"Missing target label".
 
 Screen pinning without device-owner provisioning shows Android's own confirmation
 dialog the first time; that is the platform rule, not something this patch can skip.
@@ -186,7 +191,8 @@ PIN = '''    const-string v0, "12"
 
 def kode_method(has_ai, updater=False):
     updater = updater or has_ai
-    nxt = ':cek15' if updater else ':cek12'
+    after15 = ':cek16' if has_ai else ':cek12'
+    nxt = ':cek15' if updater else after15
     ai = ''
     if has_ai:
         ai = '''    const-string v0, "11"
@@ -236,17 +242,35 @@ def kode_method(has_ai, updater=False):
     const-string v0, "15"
     invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
-    if-eqz v0, :cek12
+    if-eqz v0, ''' + after15 + '''
 
 ''' + panggil + '''
     const/4 v0, 0x1
     return v0
 
-    :cek12
+    ''' + after15 + '''
 '''
+    # 16: the quick-ask ball. Only an AI build knows JcAiSolver, so the whole
+    # block (and the label 15 falls through to) exists only when has_ai.
+    bola = ''
+    if has_ai:
+        awal = '' if updater else '    :cek16\n'
+        bola = awal + '''    const-string v0, "16"
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :cek12
+
+    iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
+    invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->bola(Landroid/app/Activity;Landroid/webkit/WebView;)V
+
+    const/4 v0, 0x1
+    return v0
+
+'''
+    ekor = '    :cek12\n' if (has_ai or not updater) else ''
     return ('.method public kode(Ljava/lang/String;)Z\n'
             '    .locals 3\n\n'
-            + ai + upd + PIN +
+            + ai + upd + bola + ekor + PIN +
             '\n    :bukan\n'
             '    const/4 v0, 0x0\n\n'
             '    return v0\n.end method')

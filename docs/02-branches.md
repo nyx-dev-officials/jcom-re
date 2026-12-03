@@ -43,10 +43,20 @@ Built on `base2`. Two changes:
 
 1. `BrowserApp` gets a "Keluar ujian" dialog (password box, Batal/Keluar, not cancelable).
    `152298` = real exit, `11` = open the AI pill (chat + auto-solve), `13` = copy this soal + send it
-to the AI, `14` = walk the exam, collect every soal, then ask for all answers, `15` = check GitHub
-for an update, `12` = toggle screen pinning,
-anything else = error toast.
+   to the AI, `14` = walk the exam, collect every soal, then ask for all answers, `15` = check GitHub
+for an update, `16` = show the quick-ask ball `✦`, `12` = toggle screen pinning,
+anything else = error toast. The smali label chain is
+`:cek13 → :cek14 → :cek15 → :cek16 → :cek12`; every `if-eqz` target is emitted, so APKEditor
+never stops with "Missing target label".
 2. A new `classes5.dex` with `JcAiSolver` (source in `build/jc-ai/JcAiSolver.java`).
+
+UI (rebuilt 2026-12-03, same `versionCode`): the pill, **Tanya AI**, the target dialog and the
+quick-ask ball are now a dark neutral glass kit drawn by a single `Drawable` (`LiquidGlass`) —
+no navy/gold panel, no XML, no new resources. The chat grows from the `💬` button and sits
+bottom-centred at 90% × 42%; the running pill is the old host re-skinned (dot + solving line +
+STOP / KILL); `✦` floats on the right and taps the code-`13` path. Real backdrop blur behind the
+chat on API 31+ (`PixelCopy` snapshot + `RenderEffect`), box blur on 26-30, plain glass as the
+fallback. Details in `05-ai-solver.md`.
 
 See `05-ai-solver.md` for the request shape, selectors and tuning history.
 

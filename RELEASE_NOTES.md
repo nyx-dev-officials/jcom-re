@@ -53,6 +53,23 @@ All rebuilds share signing cert SHA-256
   `probe_gemini.py` / `ekonomi.html` for measuring real accuracy.
 - Clone variant with its own app ID so it can coexist with plain v1.
 
+## UI rework (rebuilt 2026-12-03, same tag and `versionCode`)
+
+Only `JcAiSolver.java` and `patch_pin_toggle.py` changed; the exam page, activation, launcher,
+updater, answer log and every solver path are untouched.
+
+- **Tanya AI** is now a bottom-centred dark glass panel (90% × 42%, 24 dp radius) that grows from
+the `💬` button in ~560 ms, with a real blurred snapshot of the CBT page behind it on API 31+
+(box-blurred bitmap on 26-30, plain glass if the snapshot is refused or the device is low-RAM).
+User bubbles are translucent white, AI answers are plain selectable text, the input row sits above
+the keyboard, and a 36 dp white circle with `➤` sends.
+- **Target auto-solve** is a compact glass dialog (`Soal: Auto-detect`, target points defaulting to
+`95`, points-per-question, BATAL / MULAI). The running pill shows a breathing green dot,
+`Solving... (18/50)` with `Target: 95 pts` underneath, plus `■ STOP` and `✕ KILL`. `💬` and `▶`
+are still there as glyphs.
+- **Quick-ask ball `✦`** (new exit-dialog code `16`): tap = the code `13` path (copy the soal 1:1,
+open the chat, send), drag to move (position persisted), long-press to hide.
+
 ## Install
 
 ```bash

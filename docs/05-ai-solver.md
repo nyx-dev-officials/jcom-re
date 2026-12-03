@@ -32,22 +32,76 @@ the app is pinned until `12` is typed again. The dialog listener is `JcKode.smal
 
 `BrowserApp.onDestroy` calls `JcAiSolver.lepas()` so the pill never survives the exam.
 
-## The pill and the chat
+## The glass UI
 
-A 224×44 dp `LinearLayout` built in code (no layout XML, no new resource ids): dark fill, 22 dp
-radius, 1 px stroke, 10 dp elevation, added to the activity decor view (not a system overlay).
-Draggable, clamped to the screen.
+The pill, the chat panel, the target dialog and the quick-ask ball are plain
+`android.widget.*` / `android.app.Dialog` built in code: no XML, no Compose, no androidx, no new
+resources, no new dependencies. One `Drawable` subclass inside `JcAiSolver` — `LiquidGlass` —
+draws every panel: fill `#14161A` @78%, a 1dp rim stroke as a vertical `LinearGradient`
+`#FFFFFF` 22% → 6% (`GradientDrawable` cannot do a gradient stroke), a second 0.5dp stroke inset
+1.5dp at 8%, and a specular sheen clipped to the top 22%. Text tokens: title `#F5F5F7`, body
+`#E5E5EA`, muted `#98989D`, sub-muted `#D1D1D6`, green `#32D74B`, danger `#FF453A` @18% fill /
+@35% border / `#FF6961` text. No blue panel, no gold, no neon.
 
-- dot + text: `Ready` / `Q12/50 24pt` / `Next` / `Done 40 soal` / `Tidak ada soal` / `Error` /
-  `Paused`. `Tidak ada soal` means the page had no readable question (not the same as finishing):
-  auto-solve never clicks Next into the unknown when a question cannot be parsed.
-- `💬` opens **Tanya AI**: a custom `Dialog` (not an `AlertDialog`) themed in the school's navy
-  and gold — `#0E2246` panel, `#C9A227` user bubbles and send button, `#16294A` AI bubbles. Header
-  has `⤢` to expand to fullscreen (`⤡` shrinks back) and `✕` to close. Message list, input box,
-  Kirim. History is kept in memory for 10 turns and flattened into one prompt (`gabungRiwayat()`),
-  so no multi-turn request shape is needed. `📷` sends a screenshot of the WebView (Gemini only).
+**Backdrop blur is honest, not magic.** `View.setRenderEffect` blurs the view's *own* content, so
+there is no backdrop-blur primitive to call. On open the Tanya AI panel takes a `PixelCopy`
+snapshot of the window, downscales it to 1/6 width and draws it `CENTER_CROP` under the glass
+fill. API 31+ puts `RenderEffect.createBlurEffect(24f, 24f, CLAMP)` on that `ImageView`; API 26-30
+runs a 3-pass box blur on the bitmap in Java. `ActivityManager.isLowRamDevice()` or a refused
+PixelCopy keeps the plain fill + rim, which still looks deliberate. It is refreshed on open and on
+expand only — never per frame, and the live WebView is never blurred.
+
+### Tanya AI
+
+Bottom-centred custom `Dialog`, 90% of screen width, 42% of screen height clamped to
+[320, 520] dp, 24 dp radius, 16 dp above the bottom. Header 44 dp: `✦` + "Tanya AI" 17sp
+semibold, `⤢` expand (fullscreen ⇄ panel, re-snapshots the backdrop) and `✕` close, both 44 dp
+touch targets. Conversation is a `ScrollView` + `LinearLayout` with 12 dp gaps: user bubbles
+`#FFFFFF` @12% with a 16 dp radius (4 dp on the top-right corner), padding 12×9 dp, 13sp
+`#F5F5F7`; AI bubbles have no fill and no border, 13sp `#E5E5EA`, 3 dp extra line spacing,
+`setTextIsSelectable(true)` and keep `\n`. Empty state: "Tanya materi, atau tempel soal pilihan
+ganda. Satu jawaban benar (A-E)." Input row: recessed `#000000` @30% field (12 dp radius, hint
+"Ketik pesan Anda...", max 5 lines), `📷` at 44 dp, and a 36 dp white circle with a dark `➤`.
+
+Keyboard: `SOFT_INPUT_ADJUST_RESIZE` plus an `OnApplyWindowInsetsListener` that pads the panel
+by the IME/stable bottom inset, so the input row sits above the keyboard and the list still
+scrolls. Opening animates 560 ms from the `💬` rect (pivot mapped onto it, scale 0.2 → 1 with
+`OvershootInterpolator(0.9)`, alpha on `DecelerateInterpolator`, staged header 20-50%, body
+35-75%, input 55-100%); closing reverses in 320 ms and dismisses in `onAnimationEnd`. With
+`ANIMATOR_DURATION_SCALE == 0` it jumps to the end state.
+
+State is unchanged underneath: `RIWAYAT` keeps 10 turns and is flattened by `gabungRiwayat()`,
+`nunggu` blocks a second send and shows `Mengetik…`, `chatTok` is 220 (800 for `14`), `📷` still
+goes through `gambarSoal()` → `PixelCopy` → Gemini, and the dialog is still released in the
+dismiss listener. `📷` sends a screenshot of the WebView (Gemini only).
 **Long-press `💬`**
   opens the key dialog, so a Gemini key can be added even though OpenRouter is baked in.
+
+### Running HUD
+
+Same host view as before (so `tutup()`, `atur()`, dragging and `lepas()` still work), re-skinned:
+44 dp glass pill, min 200 dp / max 92% of the screen. Left: 10 dp `#32D74B` dot with a
+`ValueAnimator` breath (alpha 1 → 0.45, 1400 ms, `REVERSE`, cancelled in `henti()`/`jeda()`).
+Text column: 13sp semibold white main line — `Q12/50` renders as `Solving... (12/50)`,
+`Ready` → `Siap`, `Paused` → `Jeda`, `Done` → `Selesai n soal` — over an 11sp `#98989D` sub-line
+`Target: 95 pts` or `Target: Semua soal`. Right: `■ STOP` (secondary glass, the old pause path),
+`✕ KILL` (danger tint, `tutup()`), and `💬` / `▶` kept as 28 dp glyphs so nothing was dropped.
+`▶` is still start/pause (`alih()`), STOP appears only while solving, long-press the dot still
+opens the answer log. `MULAI` morphs the pill 320 ms (scale 0.9 → 1 with
+`OvershootInterpolator(1.1)`, alpha 0.5 → 1) instead of a per-frame layout animation.
+
+### Quick-ask ball (code `16`)
+
+44 dp glass circle with a single `✦`, added to the decor view like the pill. Tap runs
+`salinKeAi(akt, web)` — byte-for-byte the code `13` path (copy the soal 1:1, open Tanya AI,
+auto-send), no new network path and no new prompt. Drag moves it, clamped to the screen, and
+persists `jc_ai → ball_x / ball_y`; long-press hides it (`ball=false`); code `16` in the exit
+dialog puts it back. Default position is the right edge at 40% height, 12 dp in. It is removed in
+`tutup()` with the pill, and only exists in the AI build (the ball lives in `JcAiSolver`).
+
+`patch_pin_toggle.py` now emits the `:cek13 → :cek14 → :cek15 → :cek16 → :cek12` chain; every
+`if-eqz` target is emitted, including `:cek12`, so APKEditor cannot fail with
+"Missing target label".
 - `13` (exit dialog) copies the current soal 1:1 and sends it to the chat automatically; `14`
   walks the exam — read soal, click Next, wait 0.9 s, repeat (cap 100) until the text stops
   changing — then copies everything and asks for all answers in one message (larger token cap).
@@ -209,7 +263,11 @@ generation-checked; pause/kill drops in-flight results.
 
 ## Target / points
 
-`▶` opens **Target auto-solve**: `Poin per soal` (default 2) and `Target poin` (empty = all).
+`▶` opens **Target auto-solve** as a 320 dp glass dialog (88% on small screens, 24 dp radius):
+title, an inline `Soal: Auto-detect` pill with a green dot (no question-count field), "Target poin
+(kosong = semua soal)" defaulting to `95`, "Poin per soal" (default 2) on a compact second row, and
+BATAL / MULAI at the bottom right. Parsing is unchanged: `poin` (1-1000), `targetPoin`
+(empty = all).
 `targetSoal = ceil(targetPoin / poin)`, capped at the detected total. Saved in
 `jc_ai → poin / target`. The loop stops when `dijawab >= targetSoal`, when the page has no next
 button, or after 2 consecutive unanswered next-polls.

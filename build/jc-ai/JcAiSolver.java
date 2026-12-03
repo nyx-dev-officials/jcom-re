@@ -1,6 +1,8 @@
 package com.jcomdroid_universal.jh;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.DownloadManager;
@@ -14,13 +16,22 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -32,11 +43,16 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -292,11 +308,33 @@ public final class JcAiSolver {
             "sk-or-v1-ISI_KEY_OPENROUTER_KAMU"
     };
 
-    private static final int HIJAU = 0xFF4ADE80;
+    private static final int HIJAU = 0xFF32D74B;
     private static final int BIRU = 0xFF60A5FA;
-    private static final int MERAH = 0xFFF87171;
+    private static final int MERAH = 0xFFFF6961;
     private static final int KUNING = 0xFFFBBF24;
     private static final int ABU = 0xFF9CA3AF;
+
+    // ---- liquid-glass tokens: dark, neutral, no blue panel, no gold, no neon ----
+    private static final int KACA = 0xC714161A;       // panel fill @78%
+    private static final int RIM_ATAS = 0x38FFFFFF;   // rim top @22%
+    private static final int RIM_BAWAH = 0x0FFFFFFF;  // rim bottom @6%
+    private static final int GARIS = 0x14FFFFFF;      // inner hairline @8%
+    private static final int T_UTAMA = 0xFFF5F5F7;
+    private static final int T_BADAN = 0xFFE5E5EA;
+    private static final int T_REDUP = 0xFF98989D;
+    private static final int T_SUB = 0xFFD1D1D6;
+    private static final int AKSI = 0xE6FFFFFF;       // primary action @90%
+    private static final int AKSI_TEKS = 0xFF0A0A0C;
+    private static final int SEKUNDER = 0x14FFFFFF;   // secondary @8%
+    private static final int SEKUNDER_RIM = 0x1FFFFFFF;
+    private static final int KOLOM = 0x4D000000;      // recessed input @30%
+    private static final int BAHAYA = 0x2EFF453A;     // danger fill @18%
+    private static final int BAHAYA_RIM = 0x59FF453A;
+    private static final int BAHAYA_TEKS = 0xFFFF6961;
+
+    private static final String PREF_BALL = "ball";
+    private static final String PREF_BALL_X = "ball_x";
+    private static final String PREF_BALL_Y = "ball_y";
 
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final Random ACAK = new Random();
@@ -308,6 +346,12 @@ public final class JcAiSolver {
     private static TextView tvStatus;
     private static TextView tvPlay;
     private static View titik;
+    private static TextView tvSub;
+    private static TextView tombolStop;
+    private static View bola;
+    private static ValueAnimator denyut;
+    private static float[] chatAsal;
+    private static Bitmap kacaBm;
 
     private static volatile boolean jalan;
     private static volatile int gen;
@@ -363,73 +407,677 @@ public final class JcAiSolver {
         tutup();
     }
 
+    // ------------------------------------------------------------- glass kit
+
+    /**
+     * Rounded liquid-glass layer: translucent fill, a vertical rim gradient (GradientDrawable
+     * cannot do a gradient stroke), a 0.5dp inner hairline and a soft specular sheen clipped to
+     * the upper 22%. One drawable is reused by the chat panel, the setup dialog, the running pill
+     * and the quick-ask ball.
+     */
+    static final class LiquidGlass extends Drawable {
+        private final float d;
+        private final Paint isi = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tepi = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint garis = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint kilau = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+        private final RectF tmp = new RectF();
+        private int warnaIsi = KACA;
+        private int warnaAtas = RIM_ATAS;
+        private int warnaBawah = RIM_BAWAH;
+        private float radius;
+        private float alpha = 1f;
+        private int lebar;
+        private int tinggi;
+
+        LiquidGlass(float density, int radiusPx) {
+            d = density;
+            radius = radiusPx;
+            tepi.setStyle(Paint.Style.STROKE);
+            tepi.setStrokeWidth(Math.max(1f, d));
+            garis.setStyle(Paint.Style.STROKE);
+            garis.setStrokeWidth(Math.max(0.5f, d * 0.5f));
+            kilau.setStyle(Paint.Style.FILL);
+        }
+
+        void setRadius(float radiusPx) {
+            radius = radiusPx;
+            lebar = 0;
+            invalidateSelf();
+        }
+
+        void setFill(int warna) {
+            warnaIsi = warna;
+            lebar = 0;
+            invalidateSelf();
+        }
+
+        void setRim(int atas, int bawah) {
+            warnaAtas = atas;
+            warnaBawah = bawah;
+            lebar = 0;
+            invalidateSelf();
+        }
+
+        private int a(int warna) {
+            int al = Math.round(((warna >>> 24) & 0xff) * alpha);
+            return (al << 24) | (warna & 0xffffff);
+        }
+
+        public void setAlpha(int nilai) {
+            alpha = Math.max(0f, Math.min(1f, nilai / 255f));
+            lebar = 0;
+            invalidateSelf();
+        }
+
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+
+        public void setColorFilter(android.graphics.ColorFilter cf) {
+            isi.setColorFilter(cf);
+            tepi.setColorFilter(cf);
+            garis.setColorFilter(cf);
+            kilau.setColorFilter(cf);
+            invalidateSelf();
+        }
+
+        public void draw(Canvas c) {
+            r.set(getBounds());
+            float w = r.width();
+            float h = r.height();
+            if (w <= 1f || h <= 1f) {
+                return;
+            }
+            if (lebar != (int) w || tinggi != (int) h) {
+                lebar = (int) w;
+                tinggi = (int) h;
+                float sheen = r.top + h * 0.22f;
+                tepi.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                        a(warnaAtas), a(warnaBawah), Shader.TileMode.CLAMP));
+                kilau.setShader(new LinearGradient(0, r.top, 0, sheen,
+                        a(0x2EFFFFFF), 0x00FFFFFF, Shader.TileMode.CLAMP));
+            }
+            isi.setStyle(Paint.Style.FILL);
+            isi.setColor(a(warnaIsi));
+            c.drawRoundRect(r, radius, radius, isi);
+
+            float sw = Math.max(1f, d);
+            tmp.set(r);
+            tmp.inset(sw / 2f, sw / 2f);
+            float rr = Math.max(0f, radius - sw / 2f);
+            c.drawRoundRect(tmp, rr, rr, tepi);
+
+            float inset = d * 1.5f;
+            tmp.set(r);
+            tmp.inset(inset, inset);
+            garis.setColor(a(GARIS));
+            float rg = Math.max(0f, radius - inset);
+            c.drawRoundRect(tmp, rg, rg, garis);
+
+            c.save();
+            c.clipRect(r.left, r.top, r.right, r.top + h * 0.22f);
+            c.drawRoundRect(r, radius, radius, kilau);
+            c.restore();
+        }
+    }
+
+    /** Recessed numeric input used by the target dialog. */
+    private static EditText kolom(Activity a, float d, String isi) {
+        EditText e = new EditText(a);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(KOLOM);
+        g.setCornerRadius(px(d, 12));
+        g.setStroke(Math.max(1, (int) (d * 0.5f)), SEKUNDER_RIM);
+        e.setBackground(g);
+        e.setTextSize(14.0f);
+        e.setTextColor(T_UTAMA);
+        e.setHintTextColor(T_REDUP);
+        e.setPadding(px(d, 12), px(d, 10), px(d, 12), px(d, 10));
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setSingleLine(true);
+        if (isi != null && isi.length() > 0) {
+            e.setText(isi);
+        }
+        return e;
+    }
+
+    /** Pill button, >= 44dp tall, names its outcome. */
+    private static TextView tombol(Activity a, float d, String teks, boolean utama) {
+        TextView t = new TextView(a);
+        t.setText(teks);
+        t.setTextSize(13.0f);
+        t.setGravity(Gravity.CENTER);
+        t.setTypeface(Typeface.DEFAULT, utama ? Typeface.BOLD : Typeface.NORMAL);
+        t.setTextColor(utama ? AKSI_TEKS : T_SUB);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(d, 22));
+        g.setColor(utama ? AKSI : SEKUNDER);
+        if (!utama) {
+            g.setStroke(Math.max(1, (int) (d * 0.5f)), SEKUNDER_RIM);
+        }
+        t.setBackground(g);
+        t.setPadding(px(d, 18), 0, px(d, 18), 0);
+        t.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(d, 44)));
+        return t;
+    }
+
+    /** Existing state strings, mapped onto the running HUD copy. */
+    private static String hud(String s) {
+        if (s == null) {
+            return "";
+        }
+        if (s.startsWith("Q")) {
+            int n = nomor > 0 ? nomor : 1;
+            return "Solving... (" + n + "/" + (total > 0 ? String.valueOf(total) : "?") + ")";
+        }
+        if (s.startsWith("Done")) {
+            return "Selesai " + dijawab + " soal";
+        }
+        if ("Ready".equals(s)) {
+            return "Siap";
+        }
+        if ("Paused".equals(s)) {
+            return "Jeda";
+        }
+        return s;
+    }
+
+    private static String subTarget() {
+        return targetPoin > 0 ? ("Target: " + targetPoin + " pts") : "Target: Semua soal";
+    }
+
+    private static float bagi(float f) {
+        return f < 0f ? 0f : (f > 1f ? 1f : f);
+    }
+
+    private static boolean animasiMati(Activity a) {
+        try {
+            return Settings.Global.getFloat(a.getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------- pulse / morph
+
+    /** 10dp dot breath: alpha 1 -> 0.45 -> 1, 1400ms, REVERSE. Stopped in henti(). */
+    private static void mulaiDenyut() {
+        hentikanDenyut();
+        if (titik == null) {
+            return;
+        }
+        denyut = ValueAnimator.ofFloat(1f, 0.45f);
+        denyut.setDuration(1400);
+        denyut.setRepeatMode(ValueAnimator.REVERSE);
+        denyut.setRepeatCount(ValueAnimator.INFINITE);
+        denyut.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator v) {
+                if (titik != null) {
+                    titik.setAlpha(((Float) v.getAnimatedValue()).floatValue());
+                }
+            }
+        });
+        denyut.start();
+    }
+
+    private static void hentikanDenyut() {
+        if (denyut != null) {
+            try {
+                denyut.cancel();
+            } catch (Throwable t) {
+                // ignore
+            }
+            denyut = null;
+        }
+        if (titik != null) {
+            titik.setAlpha(1f);
+        }
+    }
+
+    /** Setup -> running: 320ms scale/alpha morph, overshoot on the scale only. */
+    private static void morphPil() {
+        if (pill == null || akt == null || animasiMati(akt)) {
+            return;
+        }
+        final View p = pill;
+        p.setPivotX(p.getWidth() / 2f);
+        p.setPivotY(p.getHeight() / 2f);
+        p.setScaleX(0.9f);
+        p.setScaleY(0.9f);
+        p.setAlpha(0.5f);
+        ValueAnimator an = ValueAnimator.ofFloat(0f, 1f);
+        an.setDuration(320);
+        an.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            private final OvershootInterpolator lentur = new OvershootInterpolator(1.1f);
+
+            public void onAnimationUpdate(ValueAnimator v) {
+                float f = ((Float) v.getAnimatedValue()).floatValue();
+                float skala = 0.9f + 0.1f * lentur.getInterpolation(f);
+                p.setScaleX(skala);
+                p.setScaleY(skala);
+                p.setAlpha(0.5f + 0.5f * f);
+            }
+        });
+        an.start();
+    }
+
+    // -------------------------------------------------------- blurred backdrop
+
+    /**
+     * Honest backdrop: a PixelCopy snapshot of the window, downscaled 1/6 and drawn centre-crop
+     * under the panel fill. API 31+ blurs the snapshot with a RenderEffect; 26-30 box-blurs the
+     * bitmap in Java. Never per frame, never the live WebView.
+     */
+    private static void isiKaca(final Activity a, final ImageView kaca, final float d) {
+        if (a == null || kaca == null) {
+            return;
+        }
+        try {
+            ActivityManager am = (ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null && am.isLowRamDevice()) {
+                return;
+            }
+        } catch (Throwable t) {
+            // no ActivityManager: still try the snapshot
+        }
+        try {
+            final View akar = a.getWindow().getDecorView();
+            final int w = akar.getWidth();
+            final int h = akar.getHeight();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            final Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            PixelCopy.request(a.getWindow(), bm, new PixelCopy.OnPixelCopyFinishedListener() {
+                public void onPixelCopyFinished(int hasil) {
+                    if (hasil != PixelCopy.SUCCESS) {
+                        bm.recycle();
+                        return;
+                    }
+                    Bitmap kecil;
+                    try {
+                        int nw = Math.max(1, w / 6);
+                        int nh = Math.max(1, h * nw / w);
+                        kecil = Bitmap.createScaledBitmap(bm, nw, nh, true);
+                    } catch (Throwable t) {
+                        kecil = bm;
+                    }
+                    if (kecil != bm) {
+                        bm.recycle();
+                    }
+                    Bitmap tampil;
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        tampil = kecil;
+                    } else {
+                        tampil = kotakBlur(kecil, 3);
+                    }
+                    if (kacaBm != null && kacaBm != tampil) {
+                        kacaBm.recycle();
+                    }
+                    kacaBm = tampil;
+                    kaca.setImageBitmap(tampil);
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        try {
+                            kaca.setRenderEffect(RenderEffect.createBlurEffect(
+                                    24f, 24f, Shader.TileMode.CLAMP));
+                        } catch (Throwable t) {
+                            // the upscaled snapshot alone already reads as frosted
+                        }
+                    }
+                }
+            }, new Handler(Looper.getMainLooper()));
+        } catch (Throwable t) {
+            // PixelCopy refused: plain fill + rim, which still looks intentional
+        }
+    }
+
+    /** Three-pass box blur for API 26-30, where RenderEffect does not exist. */
+    private static Bitmap kotakBlur(Bitmap src, int radius) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        int[] a = new int[w * h];
+        int[] b = new int[w * h];
+        src.getPixels(a, 0, w, 0, 0, w, h);
+        for (int i = 0; i < 3; i++) {
+            blurBaris(a, b, w, h, radius);
+            blurKolom(b, a, w, h, radius);
+        }
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        out.setPixels(a, 0, w, 0, 0, w, h);
+        src.recycle();
+        return out;
+    }
+
+    private static void blurBaris(int[] in, int[] out, int w, int h, int r) {
+        for (int y = 0; y < h; y++) {
+            int baris = y * w;
+            for (int x = 0; x < w; x++) {
+                int sr = 0;
+                int sg = 0;
+                int sb = 0;
+                int n = 0;
+                int dari = Math.max(0, x - r);
+                int sampai = Math.min(w - 1, x + r);
+                for (int i = dari; i <= sampai; i++) {
+                    int c = in[baris + i];
+                    sr += (c >> 16) & 0xff;
+                    sg += (c >> 8) & 0xff;
+                    sb += c & 0xff;
+                    n++;
+                }
+                out[baris + x] = 0xFF000000 | ((sr / n) << 16) | ((sg / n) << 8) | (sb / n);
+            }
+        }
+    }
+
+    private static void blurKolom(int[] in, int[] out, int w, int h, int r) {
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                int sr = 0;
+                int sg = 0;
+                int sb = 0;
+                int n = 0;
+                int dari = Math.max(0, y - r);
+                int sampai = Math.min(h - 1, y + r);
+                for (int i = dari; i <= sampai; i++) {
+                    int c = in[i * w + x];
+                    sr += (c >> 16) & 0xff;
+                    sg += (c >> 8) & 0xff;
+                    sb += c & 0xff;
+                    n++;
+                }
+                out[y * w + x] = 0xFF000000 | ((sr / n) << 16) | ((sg / n) << 8) | (sb / n);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- quick-ask ball
+
+    /** Code 16: show the ball again and remember that it is wanted. */
+    public static void bola(Activity a, WebView w) {
+        if (a == null) {
+            return;
+        }
+        siap(a, w);
+        try {
+            a.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                    .putBoolean(PREF_BALL, true).apply();
+        } catch (Throwable t) {
+            // ignore
+        }
+        pasangBola(a);
+    }
+
+    /** 44dp glass ball: tap = code 13, drag = move + persist, long-press = hide. */
+    private static void pasangBola(final Activity a) {
+        if (bola != null || a == null) {
+            return;
+        }
+        final float d = a.getResources().getDisplayMetrics().density;
+        final TextView b = new TextView(a);
+        b.setText("\u2726");
+        b.setTextSize(18.0f);
+        b.setTextColor(T_UTAMA);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(new LiquidGlass(d, px(d, 22)));
+        b.setElevation(px(d, 10));
+        b.setLayoutParams(new FrameLayout.LayoutParams(px(d, 44), px(d, 44)));
+
+        b.setOnTouchListener(new View.OnTouchListener() {
+            float dx;
+            float dy;
+            float x0;
+            float y0;
+            boolean geser;
+            boolean tahan;
+            final Runnable lama = new Runnable() {
+                public void run() {
+                    tahan = true;
+                    sembunyiBola();
+                }
+            };
+
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        dx = v.getX() - e.getRawX();
+                        dy = v.getY() - e.getRawY();
+                        x0 = e.getRawX();
+                        y0 = e.getRawY();
+                        geser = false;
+                        tahan = false;
+                        UI.postDelayed(lama, 550);
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        if (!geser && Math.abs(e.getRawX() - x0) + Math.abs(e.getRawY() - y0)
+                                > px(d, 6)) {
+                            geser = true;
+                            UI.removeCallbacks(lama);
+                        }
+                        if (geser) {
+                            letakBola(v, e.getRawX() + dx, e.getRawY() + dy);
+                        }
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        UI.removeCallbacks(lama);
+                        if (geser) {
+                            simpanBola(a, v);
+                        } else if (!tahan) {
+                            salinKeAi(a, web);
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+
+        ViewGroup host = (ViewGroup) a.getWindow().getDecorView();
+        host.addView(b);
+        bola = b;
+
+        b.post(new Runnable() {
+            public void run() {
+                ViewParent p = b.getParent();
+                int gw = b.getResources().getDisplayMetrics().widthPixels;
+                int gh = b.getResources().getDisplayMetrics().heightPixels;
+                if (p instanceof ViewGroup) {
+                    gw = ((ViewGroup) p).getWidth();
+                    gh = ((ViewGroup) p).getHeight();
+                }
+                SharedPreferences sp = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+                int sx = sp.getInt(PREF_BALL_X, -1);
+                int sy = sp.getInt(PREF_BALL_Y, -1);
+                if (sx < 0 || sy < 0) {
+                    b.setX(Math.max(0, gw - b.getWidth() - px(d, 12)));
+                    b.setY(Math.max(0, gh * 0.40f));
+                } else {
+                    b.setX(Math.max(0, Math.min(sx, gw - b.getWidth())));
+                    b.setY(Math.max(0, Math.min(sy, gh - b.getHeight())));
+                }
+            }
+        });
+    }
+
+    private static void letakBola(View v, float x, float y) {
+        ViewParent p = v.getParent();
+        int gw = 0;
+        int gh = 0;
+        if (p instanceof ViewGroup) {
+            gw = ((ViewGroup) p).getWidth();
+            gh = ((ViewGroup) p).getHeight();
+        }
+        if (gw > 0) {
+            x = Math.max(0, Math.min(x, gw - v.getWidth()));
+        }
+        if (gh > 0) {
+            y = Math.max(0, Math.min(y, gh - v.getHeight()));
+        }
+        v.setX(x);
+        v.setY(y);
+    }
+
+    private static void simpanBola(Activity a, View v) {
+        try {
+            a.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                    .putInt(PREF_BALL_X, Math.round(v.getX()))
+                    .putInt(PREF_BALL_Y, Math.round(v.getY()))
+                    .apply();
+        } catch (Throwable t) {
+            // ignore
+        }
+    }
+
+    /** Long-press: hide and remember, code 16 brings it back. */
+    private static void sembunyiBola() {
+        if (bola == null) {
+            return;
+        }
+        try {
+            if (akt != null) {
+                akt.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                        .putBoolean(PREF_BALL, false).apply();
+                Toast.makeText(akt, "Tombol \u2726 disembunyikan. Kode 16 menampilkan lagi.",
+                        Toast.LENGTH_SHORT).show();
+            }
+        } catch (Throwable t) {
+            // ignore
+        }
+        hapusBola();
+    }
+
+    private static void hapusBola() {
+        try {
+            if (bola != null) {
+                ViewParent p = bola.getParent();
+                if (p instanceof ViewGroup) {
+                    ((ViewGroup) p).removeView(bola);
+                }
+            }
+        } catch (Throwable t) {
+            // ignore
+        }
+        bola = null;
+    }
+
     // ------------------------------------------------------------- pill UI
 
-    private static void pasang(Activity a) {
-        float d = a.getResources().getDisplayMetrics().density;
+    private static void pasang(final Activity a) {
+        final float d = a.getResources().getDisplayMetrics().density;
         final LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(px(d, 12), 0, px(d, 4), 0);
-
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setColor(0xE6151A21);
-        bg.setCornerRadius(px(d, 22));
-        bg.setStroke(Math.max(1, (int) (d * 0.8f)), 0x40FFFFFF);
-        root.setBackground(bg);
+        root.setPadding(px(d, 10), 0, px(d, 4), 0);
+        root.setBackground(new LiquidGlass(d, px(d, 22)));
         root.setElevation(px(d, 10));
+        root.setMinimumWidth(px(d, 200));
 
         titik = new View(a);
+        GradientDrawable bulat = new GradientDrawable();
+        bulat.setShape(GradientDrawable.OVAL);
+        bulat.setColor(HIJAU);
+        titik.setBackground(bulat);
+        LinearLayout.LayoutParams lpDot = new LinearLayout.LayoutParams(px(d, 10), px(d, 10));
+        lpDot.rightMargin = px(d, 9);
+        titik.setLayoutParams(lpDot);
         titik.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
                 lihatLog();
                 return true;
             }
         });
-        LinearLayout.LayoutParams lpDot = new LinearLayout.LayoutParams(px(d, 9), px(d, 9));
-        lpDot.rightMargin = px(d, 8);
-        titik.setLayoutParams(lpDot);
         root.addView(titik);
 
+        LinearLayout kolomTeks = new LinearLayout(a);
+        kolomTeks.setOrientation(LinearLayout.VERTICAL);
+        kolomTeks.setGravity(Gravity.CENTER_VERTICAL);
+        kolomTeks.setPadding(0, 0, px(d, 6), 0);
+        kolomTeks.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
         tvStatus = new TextView(a);
-        tvStatus.setTextColor(0xFFE8EAED);
-        tvStatus.setTextSize(11.0f);
+        tvStatus.setTextColor(T_UTAMA);
+        tvStatus.setTextSize(13.0f);
+        tvStatus.setTypeface(Typeface.DEFAULT_BOLD);
         tvStatus.setSingleLine(true);
         tvStatus.setEllipsize(TextUtils.TruncateAt.END);
-        tvStatus.setText("Ready");
-        tvStatus.setLayoutParams(new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
-        root.addView(tvStatus);
+        tvStatus.setText("Siap");
+        tvSub = new TextView(a);
+        tvSub.setTextColor(T_REDUP);
+        tvSub.setTextSize(11.0f);
+        tvSub.setSingleLine(true);
+        tvSub.setEllipsize(TextUtils.TruncateAt.END);
+        tvSub.setText("Target: Semua soal");
+        kolomTeks.addView(tvStatus);
+        kolomTeks.addView(tvSub);
+        root.addView(kolomTeks);
 
         TextView chatBtn = new TextView(a);
         chatBtn.setText("\uD83D\uDCAC");
-        chatBtn.setTextSize(12.0f);
+        chatBtn.setTextSize(13.0f);
+        chatBtn.setTextColor(T_SUB);
         chatBtn.setGravity(Gravity.CENTER);
-        chatBtn.setLayoutParams(new LinearLayout.LayoutParams(px(d, 32), px(d, 34)));
+        chatBtn.setLayoutParams(new LinearLayout.LayoutParams(px(d, 30), px(d, 44)));
         root.addView(chatBtn);
 
         tvPlay = new TextView(a);
         tvPlay.setText("\u25B6");
-        tvPlay.setTextColor(0xFFF8FAFC);
+        tvPlay.setTextColor(T_SUB);
         tvPlay.setTextSize(13.0f);
         tvPlay.setGravity(Gravity.CENTER);
-        tvPlay.setLayoutParams(new LinearLayout.LayoutParams(px(d, 30), px(d, 34)));
+        tvPlay.setLayoutParams(new LinearLayout.LayoutParams(px(d, 28), px(d, 44)));
         root.addView(tvPlay);
 
+        tombolStop = new TextView(a);
+        tombolStop.setText("\u25A0 STOP");
+        tombolStop.setTextSize(11.0f);
+        tombolStop.setTextColor(0xFFFFFFFF);
+        tombolStop.setGravity(Gravity.CENTER);
+        GradientDrawable sbg = new GradientDrawable();
+        sbg.setCornerRadius(px(d, 15));
+        sbg.setColor(SEKUNDER);
+        sbg.setStroke(Math.max(1, (int) (d * 0.5f)), 0x29FFFFFF);
+        tombolStop.setBackground(sbg);
+        tombolStop.setPadding(px(d, 9), 0, px(d, 9), 0);
+        LinearLayout.LayoutParams lpStop = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(d, 30));
+        lpStop.leftMargin = px(d, 4);
+        tombolStop.setLayoutParams(lpStop);
+        tombolStop.setVisibility(View.GONE);
+        root.addView(tombolStop);
+
         TextView kill = new TextView(a);
-        kill.setText("\u2715");
-        kill.setTextColor(0xFFFF8A80);
-        kill.setTextSize(14.0f);
+        kill.setText("\u2715 KILL");
+        kill.setTextSize(11.0f);
+        kill.setTextColor(BAHAYA_TEKS);
         kill.setGravity(Gravity.CENTER);
-        kill.setLayoutParams(new LinearLayout.LayoutParams(px(d, 32), px(d, 32)));
+        GradientDrawable kbg = new GradientDrawable();
+        kbg.setCornerRadius(px(d, 15));
+        kbg.setColor(BAHAYA);
+        kbg.setStroke(Math.max(1, (int) (d * 0.5f)), BAHAYA_RIM);
+        kill.setBackground(kbg);
+        kill.setPadding(px(d, 9), 0, px(d, 9), 0);
+        LinearLayout.LayoutParams lpKill = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(d, 30));
+        lpKill.leftMargin = px(d, 6);
+        kill.setLayoutParams(lpKill);
         root.addView(kill);
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(d, 224), px(d, 44));
-        root.setLayoutParams(lp);
+        int scr = a.getResources().getDisplayMetrics().widthPixels;
+        int lebarPil = Math.max(px(d, 200), Math.min(px(d, 340), (int) (scr * 0.92f)));
+        root.setLayoutParams(new FrameLayout.LayoutParams(lebarPil, px(d, 44)));
 
         chatBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                int[] loc = new int[2];
+                v.getLocationOnScreen(loc);
+                chatAsal = new float[]{loc[0] + v.getWidth() / 2f,
+                        loc[1] + v.getHeight() / 2f};
                 chat();
             }
         });
@@ -443,6 +1091,13 @@ public final class JcAiSolver {
         tvPlay.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 alih();
+            }
+        });
+        tombolStop.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (jalan) {
+                    jeda();
+                }
             }
         });
         kill.setOnClickListener(new View.OnClickListener() {
@@ -500,6 +1155,17 @@ public final class JcAiSolver {
                 root.setY(px(root.getResources().getDisplayMetrics().density, 92));
             }
         });
+
+        boolean tampilBola = true;
+        try {
+            tampilBola = a.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                    .getBoolean(PREF_BALL, true);
+        } catch (Throwable t) {
+            // show it by default
+        }
+        if (tampilBola) {
+            pasangBola(a);
+        }
 
         cekUpdate();
     }
@@ -824,7 +1490,10 @@ public final class JcAiSolver {
         UI.post(new Runnable() {
             public void run() {
                 if (tvStatus != null) {
-                    tvStatus.setText(s);
+                    tvStatus.setText(hud(s));
+                }
+                if (tvSub != null) {
+                    tvSub.setText(subTarget());
                 }
                 setDot(warna);
             }
@@ -835,6 +1504,7 @@ public final class JcAiSolver {
         jalan = false;
         gen++;
         batal();
+        hentikanDenyut();
         UI.removeCallbacksAndMessages(null);
         try {
             if (pill != null) {
@@ -846,10 +1516,23 @@ public final class JcAiSolver {
         } catch (Throwable t) {
             // ignore
         }
+        hapusBola();
+        try {
+            if (chatDlg != null && chatDlg.isShowing()) {
+                chatDlg.dismiss();
+            }
+        } catch (Throwable t) {
+            // ignore
+        }
+        chatDlg = null;
+        chatIsi = null;
+        chatGulir = null;
         pill = null;
         tvStatus = null;
+        tvSub = null;
         tvPlay = null;
         titik = null;
+        tombolStop = null;
         terbuka = false;
         nomor = 0;
         total = 0;
@@ -894,9 +1577,13 @@ public final class JcAiSolver {
         jalan = false;
         gen++;
         batal();
+        hentikanDenyut();
         UI.removeCallbacksAndMessages(null);
         if (tvPlay != null) {
             tvPlay.setText("\u25B6");
+        }
+        if (tombolStop != null) {
+            tombolStop.setVisibility(View.GONE);
         }
         atur("Paused", KUNING);
     }
@@ -920,6 +1607,14 @@ public final class JcAiSolver {
         if (tvPlay != null) {
             tvPlay.setText("\u2016");
         }
+        if (tombolStop != null) {
+            tombolStop.setVisibility(View.VISIBLE);
+        }
+        if (tvSub != null) {
+            tvSub.setText(subTarget());
+        }
+        mulaiDenyut();
+        morphPil();
         final int g = ++gen;
         UI.post(new Runnable() {
             public void run() {
@@ -966,70 +1661,146 @@ public final class JcAiSolver {
         if (akt == null) {
             return;
         }
-        SharedPreferences p = akt.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        final Activity a = akt;
+        final float d = a.getResources().getDisplayMetrics().density;
+        SharedPreferences p = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
         poin = p.getInt(PREF_POIN, 2);
         targetPoin = p.getInt(PREF_TARGET, 0);
 
-        LinearLayout box = new LinearLayout(akt);
+        final Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        float d = akt.getResources().getDisplayMetrics().density;
-        box.setPadding(px(d, 20), px(d, 8), px(d, 20), 0);
+        box.setPadding(px(d, 20), px(d, 20), px(d, 20), px(d, 18));
+        box.setBackground(new LiquidGlass(d, px(d, 24)));
 
-        TextView info = new TextView(akt);
-        info.setText(total > 0
-                ? ("Total soal terdeteksi: " + total + " (maks " + (total * poin) + " poin)")
-                : "Total soal belum terdeteksi - akan dihitung saat soal pertama terbaca.");
-        info.setTextSize(12.0f);
-        info.setTextColor(0xFF444444);
-        box.addView(info);
+        TextView judul = new TextView(a);
+        judul.setText("Target auto-solve");
+        judul.setTextSize(18.0f);
+        judul.setTextColor(T_UTAMA);
+        judul.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(judul);
 
-        TextView l1 = new TextView(akt);
-        l1.setText("Poin per soal");
+        LinearLayout pil = new LinearLayout(a);
+        pil.setOrientation(LinearLayout.HORIZONTAL);
+        pil.setGravity(Gravity.CENTER_VERTICAL);
+        pil.setPadding(px(d, 10), 0, px(d, 12), 0);
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(SEKUNDER);
+        pbg.setCornerRadius(px(d, 15));
+        pbg.setStroke(Math.max(1, (int) (d * 0.5f)), SEKUNDER_RIM);
+        pil.setBackground(pbg);
+        LinearLayout.LayoutParams lpPil = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(d, 30));
+        lpPil.topMargin = px(d, 12);
+        pil.setLayoutParams(lpPil);
+        View dot = new View(a);
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(HIJAU);
+        dot.setBackground(dg);
+        LinearLayout.LayoutParams lpDot = new LinearLayout.LayoutParams(px(d, 8), px(d, 8));
+        lpDot.rightMargin = px(d, 8);
+        dot.setLayoutParams(lpDot);
+        pil.addView(dot);
+        TextView lblSoal = new TextView(a);
+        lblSoal.setText("Soal: Auto-detect");
+        lblSoal.setTextSize(12.0f);
+        lblSoal.setTextColor(T_SUB);
+        pil.addView(lblSoal);
+        box.addView(pil);
+
+        TextView l1 = new TextView(a);
+        l1.setText("Target poin (kosong = semua soal)");
         l1.setTextSize(12.0f);
-        l1.setPadding(0, px(d, 10), 0, 0);
+        l1.setTextColor(T_REDUP);
+        l1.setPadding(0, px(d, 16), 0, px(d, 6));
         box.addView(l1);
-        final EditText ePoin = new EditText(akt);
-        ePoin.setInputType(InputType.TYPE_CLASS_NUMBER);
-        ePoin.setText(String.valueOf(poin));
-        box.addView(ePoin);
-
-        TextView l2 = new TextView(akt);
-        l2.setText("Target poin (kosong = semua soal)");
-        l2.setTextSize(12.0f);
-        l2.setPadding(0, px(d, 6), 0, 0);
-        box.addView(l2);
-        final EditText eTarget = new EditText(akt);
-        eTarget.setInputType(InputType.TYPE_CLASS_NUMBER);
-        if (targetPoin > 0) {
-            eTarget.setText(String.valueOf(targetPoin));
-        }
+        final EditText eTarget = kolom(a, d,
+                targetPoin > 0 ? String.valueOf(targetPoin) : "95");
         box.addView(eTarget);
 
-        new AlertDialog.Builder(akt)
-                .setTitle("Target auto-solve")
-                .setView(box)
-                .setCancelable(true)
-                .setPositiveButton("Mulai", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface dlg, int w) {
-                        poin = angka(ePoin.getText().toString(), 2, 1, 1000);
-                        targetPoin = angka(eTarget.getText().toString(), 0, 0, 1000000);
-                        targetSoal = targetPoin > 0 ? (targetPoin + poin - 1) / poin : 0;
-                        if (targetSoal > 0 && total > 0 && targetSoal > total) {
-                            targetSoal = total;
-                        }
-                        try {
-                            akt.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-                                    .putInt(PREF_POIN, poin)
-                                    .putInt(PREF_TARGET, targetPoin)
-                                    .apply();
-                        } catch (Throwable t) {
-                            // ignore
-                        }
-                        jalanMulai();
-                    }
-                })
-                .setNegativeButton("Batal", null)
-                .show();
+        LinearLayout barisPoin = new LinearLayout(a);
+        barisPoin.setOrientation(LinearLayout.HORIZONTAL);
+        barisPoin.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lpBaris = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lpBaris.topMargin = px(d, 10);
+        barisPoin.setLayoutParams(lpBaris);
+        TextView l2 = new TextView(a);
+        l2.setText("Poin per soal");
+        l2.setTextSize(12.0f);
+        l2.setTextColor(T_REDUP);
+        l2.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+        barisPoin.addView(l2);
+        final EditText ePoin = kolom(a, d, String.valueOf(poin));
+        ePoin.setLayoutParams(new LinearLayout.LayoutParams(px(d, 92),
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        barisPoin.addView(ePoin);
+        box.addView(barisPoin);
+
+        LinearLayout aksi = new LinearLayout(a);
+        aksi.setOrientation(LinearLayout.HORIZONTAL);
+        aksi.setGravity(Gravity.END);
+        LinearLayout.LayoutParams lpAksi = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lpAksi.topMargin = px(d, 20);
+        aksi.setLayoutParams(lpAksi);
+        TextView batal = tombol(a, d, "BATAL", false);
+        aksi.addView(batal);
+        TextView mulai = tombol(a, d, "MULAI", true);
+        LinearLayout.LayoutParams lpMulai = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(d, 44));
+        lpMulai.leftMargin = px(d, 10);
+        mulai.setLayoutParams(lpMulai);
+        aksi.addView(mulai);
+        box.addView(aksi);
+
+        dlg.setContentView(box);
+        dlg.setCancelable(true);
+        dlg.show();
+        Window win = dlg.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawable(new ColorDrawable(0x00000000));
+            WindowManager.LayoutParams lp = win.getAttributes();
+            lp.dimAmount = 0.45f;
+            lp.gravity = Gravity.CENTER;
+            win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            win.setAttributes(lp);
+            int sw = a.getResources().getDisplayMetrics().widthPixels;
+            win.setLayout(Math.min(px(d, 320), (int) (sw * 0.88f)),
+                    WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+
+        batal.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        });
+        mulai.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                poin = angka(ePoin.getText().toString(), 2, 1, 1000);
+                targetPoin = angka(eTarget.getText().toString(), 0, 0, 1000000);
+                targetSoal = targetPoin > 0 ? (targetPoin + poin - 1) / poin : 0;
+                if (targetSoal > 0 && total > 0 && targetSoal > total) {
+                    targetSoal = total;
+                }
+                try {
+                    akt.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                            .putInt(PREF_POIN, poin)
+                            .putInt(PREF_TARGET, targetPoin)
+                            .apply();
+                } catch (Throwable t) {
+                    // ignore
+                }
+                dlg.dismiss();
+                jalanMulai();
+            }
+        });
     }
 
     // ----------------------------------------------------------------- chat
@@ -1059,91 +1830,135 @@ public final class JcAiSolver {
         if (akt == null) {
             return;
         }
-        final float d = akt.getResources().getDisplayMetrics().density;
+        if (chatDlg != null && chatDlg.isShowing()) {
+            try {
+                chatDlg.dismiss();
+            } catch (Throwable t) {
+                // replace the old panel
+            }
+        }
+        final Activity a = akt;
+        final float d = a.getResources().getDisplayMetrics().density;
+        final float[] asal = chatAsal;
+        chatAsal = null;
 
-        final Dialog dlg = new Dialog(akt);
+        final Dialog dlg = new Dialog(a);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        LinearLayout box = new LinearLayout(akt);
-        box.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable pbg = new GradientDrawable();
-        pbg.setCornerRadius(px(d, 14));
-        pbg.setColor(0xFF0E2246);
-        pbg.setStroke(Math.max(1, (int) (d * 0.8f)), 0x33FFFFFF);
-        box.setBackground(pbg);
-        box.setPadding(px(d, 12), px(d, 10), px(d, 12), px(d, 10));
+        final FrameLayout panel = new FrameLayout(a);
 
-        LinearLayout kepala = new LinearLayout(akt);
+        final ImageView kaca = new ImageView(a);
+        kaca.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable klip = new GradientDrawable();
+        klip.setCornerRadius(px(d, 24));
+        klip.setColor(0xFF14161A);
+        kaca.setBackground(klip);
+        kaca.setClipToOutline(true);
+        panel.addView(kaca, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        final View lapis = new View(a);
+        lapis.setBackground(new LiquidGlass(d, px(d, 24)));
+        panel.addView(lapis, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        final LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        final int padKiri = px(d, 16);
+        final int padAtas = px(d, 6);
+        final int padKanan = px(d, 16);
+        final int padBawah = px(d, 12);
+        box.setPadding(padKiri, padAtas, padKanan, padBawah);
+        panel.addView(box, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        final LinearLayout kepala = new LinearLayout(a);
         kepala.setOrientation(LinearLayout.HORIZONTAL);
         kepala.setGravity(Gravity.CENTER_VERTICAL);
-        TextView judul = new TextView(akt);
+        kepala.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, px(d, 44)));
+        TextView bintang = new TextView(a);
+        bintang.setText("\u2726");
+        bintang.setTextSize(15.0f);
+        bintang.setTextColor(T_UTAMA);
+        bintang.setPadding(0, 0, px(d, 8), 0);
+        kepala.addView(bintang);
+        TextView judul = new TextView(a);
         judul.setText("Tanya AI");
-        judul.setTextSize(15.0f);
-        judul.setTextColor(0xFFE8EEF9);
-        judul.setTypeface(judul.getTypeface(), android.graphics.Typeface.BOLD);
+        judul.setTextSize(17.0f);
+        judul.setTextColor(T_UTAMA);
+        judul.setTypeface(Typeface.DEFAULT_BOLD);
         kepala.addView(judul);
-        View sp = new View(akt);
-        kepala.addView(sp, new LinearLayout.LayoutParams(0, 1, 1.0f));
-        final TextView lebar = new TextView(akt);
+        kepala.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1.0f));
+        final TextView lebar = new TextView(a);
         lebar.setText("\u2922");
         lebar.setTextSize(16.0f);
-        lebar.setTextColor(0xFFC9A227);
-        lebar.setPadding(px(d, 10), px(d, 2), px(d, 10), px(d, 6));
+        lebar.setTextColor(T_SUB);
+        lebar.setGravity(Gravity.CENTER);
+        lebar.setLayoutParams(new LinearLayout.LayoutParams(px(d, 44), px(d, 44)));
         kepala.addView(lebar);
-        TextView tutupX = new TextView(akt);
+        TextView tutupX = new TextView(a);
         tutupX.setText("\u2715");
-        tutupX.setTextSize(15.0f);
-        tutupX.setTextColor(0xFF8FA3C0);
-        tutupX.setPadding(px(d, 8), px(d, 2), px(d, 2), px(d, 6));
+        tutupX.setTextSize(16.0f);
+        tutupX.setTextColor(T_SUB);
+        tutupX.setGravity(Gravity.CENTER);
+        tutupX.setLayoutParams(new LinearLayout.LayoutParams(px(d, 44), px(d, 44)));
         kepala.addView(tutupX);
         box.addView(kepala);
 
-        final LinearLayout isi = new LinearLayout(akt);
+        final LinearLayout isi = new LinearLayout(a);
         isi.setOrientation(LinearLayout.VERTICAL);
-        final ScrollView gulir = new ScrollView(akt);
+        isi.setPadding(0, px(d, 4), 0, px(d, 8));
+        final ScrollView gulir = new ScrollView(a);
+        gulir.setFillViewport(true);
         gulir.addView(isi);
-        gulir.setLayoutParams(new LinearLayout.LayoutParams(
+        box.addView(gulir, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
-        box.addView(gulir);
         chatIsi = isi;
         chatGulir = gulir;
 
-        LinearLayout baris = new LinearLayout(akt);
+        final LinearLayout baris = new LinearLayout(a);
         baris.setOrientation(LinearLayout.HORIZONTAL);
         baris.setGravity(Gravity.CENTER_VERTICAL);
 
-        final EditText masuk = new EditText(akt);
-        masuk.setHint("Tanya apa saja, atau tempel soal di sini");
+        final EditText masuk = new EditText(a);
+        masuk.setHint("Ketik pesan Anda...");
         masuk.setTextSize(13.0f);
-        masuk.setMaxLines(4);
+        masuk.setMaxLines(5);
+        masuk.setHintTextColor(T_REDUP);
+        masuk.setTextColor(T_UTAMA);
+        masuk.setGravity(Gravity.CENTER_VERTICAL);
         masuk.setInputType(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        masuk.setLayoutParams(new LinearLayout.LayoutParams(0,
+        GradientDrawable kbg = new GradientDrawable();
+        kbg.setCornerRadius(px(d, 12));
+        kbg.setColor(KOLOM);
+        kbg.setStroke(Math.max(1, (int) (d * 0.5f)), SEKUNDER_RIM);
+        masuk.setBackground(kbg);
+        masuk.setPadding(px(d, 12), px(d, 9), px(d, 12), px(d, 9));
+        baris.addView(masuk, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
-        masuk.setTextColor(0xFFE8EEF9);
-        baris.addView(masuk);
 
-        final TextView kamera = new TextView(akt);
+        final TextView kamera = new TextView(a);
         kamera.setText("\uD83D\uDCF7");
-        kamera.setTextSize(14.0f);
-        kamera.setPadding(px(d, 8), px(d, 4), px(d, 8), px(d, 4));
-        kamera.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                gambarSoal();
-            }
-        });
+        kamera.setTextSize(20.0f);
+        kamera.setGravity(Gravity.CENTER);
+        kamera.setLayoutParams(new LinearLayout.LayoutParams(px(d, 44), px(d, 44)));
         baris.addView(kamera);
 
-        final TextView kirim = new TextView(akt);
-        kirim.setText("Kirim");
-        kirim.setTextSize(13.0f);
-        kirim.setTextColor(0xFF0B1730);
-        GradientDrawable kbg = new GradientDrawable();
-        kbg.setCornerRadius(px(d, 8));
-        kbg.setColor(0xFFC9A227);
-        kirim.setBackground(kbg);
-        kirim.setPadding(px(d, 12), px(d, 9), px(d, 12), px(d, 9));
+        final TextView kirim = new TextView(a);
+        kirim.setText("\u27A4");
+        kirim.setTextSize(15.0f);
+        kirim.setTextColor(AKSI_TEKS);
+        kirim.setGravity(Gravity.CENTER);
+        GradientDrawable kg = new GradientDrawable();
+        kg.setShape(GradientDrawable.OVAL);
+        kg.setColor(AKSI);
+        kirim.setBackground(kg);
+        LinearLayout.LayoutParams lpKirim = new LinearLayout.LayoutParams(px(d, 36), px(d, 36));
+        lpKirim.leftMargin = px(d, 6);
+        kirim.setLayoutParams(lpKirim);
         baris.addView(kirim);
         box.addView(baris);
 
@@ -1158,13 +1973,27 @@ public final class JcAiSolver {
         }
 
         chatDlg = dlg;
-        dlg.setContentView(box);
+        dlg.setContentView(panel);
         dlg.show();
+
         final Window win = dlg.getWindow();
+        final int[] ukuran = new int[2];
         if (win != null) {
             win.setBackgroundDrawable(new ColorDrawable(0x00000000));
-            final DisplayMetrics dm = akt.getResources().getDisplayMetrics();
-            win.setLayout((int) (dm.widthPixels * 0.94f), (int) (dm.heightPixels * 0.78f));
+            win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            final DisplayMetrics dm = a.getResources().getDisplayMetrics();
+            int wPanel = (int) (dm.widthPixels * 0.90f);
+            int hPanel = (int) (dm.heightPixels * 0.42f);
+            hPanel = Math.max(px(d, 320), Math.min(hPanel, px(d, 520)));
+            ukuran[0] = wPanel;
+            ukuran[1] = hPanel;
+            win.setLayout(wPanel, hPanel);
+            WindowManager.LayoutParams lp = win.getAttributes();
+            lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            // negative: gravity is BOTTOM, so a positive y would push the panel 16dp below the
+            // window's bottom edge and clip the input row
+            lp.y = -px(d, 16);
+            win.setAttributes(lp);
             final boolean[] besar = {false};
             lebar.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -1174,16 +2003,16 @@ public final class JcAiSolver {
                                 WindowManager.LayoutParams.MATCH_PARENT);
                         lebar.setText("\u2921");
                     } else {
-                        win.setLayout((int) (dm.widthPixels * 0.94f),
-                                (int) (dm.heightPixels * 0.78f));
+                        win.setLayout(ukuran[0], ukuran[1]);
                         lebar.setText("\u2922");
                     }
+                    isiKaca(a, kaca, d);
                 }
             });
         }
         tutupX.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                dlg.dismiss();
+                tutupChat(panel, dlg);
             }
         });
         dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
@@ -1191,11 +2020,35 @@ public final class JcAiSolver {
                 if (chatDlg == dlg) {
                     chatDlg = null;
                 }
+                if (chatIsi == isi) {
+                    chatIsi = null;
+                    chatGulir = null;
+                }
+                try {
+                    kaca.setImageDrawable(null);
+                } catch (Throwable t) {
+                    // ignore
+                }
+                if (kacaBm != null) {
+                    kacaBm.recycle();
+                    kacaBm = null;
+                }
             }
         });
-        gulirKe(gulir);
 
-    
+        box.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets ins) {
+                int bawah = 0;
+                if (Build.VERSION.SDK_INT >= 28) {
+                    bawah = ins.getStableInsetBottom();
+                }
+                if (bawah <= 0) {
+                    bawah = ins.getSystemWindowInsetBottom();
+                }
+                v.setPadding(padKiri, padAtas, padKanan, padBawah + Math.max(0, bawah));
+                return ins;
+            }
+        });
 
         kirim.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1208,8 +2061,8 @@ public final class JcAiSolver {
                 RIWAYAT.add("Siswa: " + t);
                 gulirKe(gulir);
                 nunggu = true;
-                kirim.setText("...");
-                final TextView tunggu = gelembung(isi, "Mengetik…", false,
+                kirim.setText("\u2026");
+                final TextView tunggu = gelembung(isi, "Mengetik\u2026", false,
                         akt.getResources().getDisplayMetrics().density);
                 gulirKe(gulir);
 
@@ -1226,7 +2079,7 @@ public final class JcAiSolver {
                         UI.post(new Runnable() {
                             public void run() {
                                 nunggu = false;
-                                kirim.setText("Kirim");
+                                kirim.setText("\u27A4");
                                 tunggu.setText(j);
                                 RIWAYAT.add("AI: " + j);
                                 while (RIWAYAT.size() > 10) {
@@ -1242,6 +2095,11 @@ public final class JcAiSolver {
                 th.start();
             }
         });
+        kamera.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                gambarSoal();
+            }
+        });
 
         if (awal != null && awal.length() > 0) {
             masuk.setText(awal);
@@ -1254,6 +2112,78 @@ public final class JcAiSolver {
                 });
             }
         }
+
+        gulirKe(gulir);
+        isiKaca(a, kaca, d);
+
+        panel.post(new Runnable() {
+            public void run() {
+                if (animasiMati(a)) {
+                    return;
+                }
+                int[] loc = new int[2];
+                panel.getLocationOnScreen(loc);
+                panel.setPivotX(asal != null ? asal[0] - loc[0] : panel.getWidth() * 0.5f);
+                panel.setPivotY(asal != null ? asal[1] - loc[1] : panel.getHeight());
+                panel.setAlpha(0f);
+                panel.setScaleX(0.2f);
+                panel.setScaleY(0.2f);
+                ValueAnimator an = ValueAnimator.ofFloat(0f, 1f);
+                an.setDuration(560);
+                an.setInterpolator(new DecelerateInterpolator());
+                an.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                    private final OvershootInterpolator lentur = new OvershootInterpolator(0.9f);
+
+                    public void onAnimationUpdate(ValueAnimator v) {
+                        float f = ((Float) v.getAnimatedValue()).floatValue();
+                        float skala = 0.2f + 0.8f * lentur.getInterpolation(
+                                Math.min(1f, f / 0.7f));
+                        panel.setScaleX(skala);
+                        panel.setScaleY(skala);
+                        panel.setAlpha(bagi(f / 0.4f));
+                        lapis.setAlpha(bagi(f / 0.4f));
+                        kaca.setAlpha(bagi(f / 0.4f));
+                        kepala.setAlpha(bagi((f - 0.2f) / 0.3f));
+                        gulir.setAlpha(bagi((f - 0.35f) / 0.4f));
+                        baris.setAlpha(bagi((f - 0.55f) / 0.45f));
+                    }
+                });
+                an.start();
+            }
+        });
+    }
+
+    /** Close: 320ms reverse into the launcher rect, then dismiss. */
+    private static void tutupChat(final View panel, final Dialog dlg) {
+        if (panel == null || dlg == null || !dlg.isShowing()) {
+            return;
+        }
+        if (akt == null || animasiMati(akt)) {
+            dlg.dismiss();
+            return;
+        }
+        ValueAnimator an = ValueAnimator.ofFloat(1f, 0f);
+        an.setDuration(320);
+        an.setInterpolator(new AccelerateInterpolator());
+        an.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator v) {
+                float f = ((Float) v.getAnimatedValue()).floatValue();
+                float skala = 0.2f + 0.8f * f;
+                panel.setScaleX(skala);
+                panel.setScaleY(skala);
+                panel.setAlpha(f);
+            }
+        });
+        an.addListener(new android.animation.AnimatorListenerAdapter() {
+            public void onAnimationEnd(android.animation.Animator a) {
+                try {
+                    dlg.dismiss();
+                } catch (Throwable t) {
+                    // already gone
+                }
+            }
+        });
+        an.start();
     }
 
     /** Code 13: copy the current soal 1:1 (question + A-E) and send it to the AI at once. */
@@ -1674,15 +2604,24 @@ public final class JcAiSolver {
         TextView t = new TextView(akt);
         t.setText(teks);
         t.setTextSize(13.0f);
-        t.setTextColor(aku ? 0xFF0B1730 : 0xFFE8EEF9);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(px(d, 10));
-        bg.setColor(aku ? 0xFFC9A227 : 0xFF16294A);
-        t.setBackground(bg);
-        t.setPadding(px(d, 10), px(d, 8), px(d, 10), px(d, 8));
+        if (aku) {
+            t.setTextColor(T_UTAMA);
+            GradientDrawable bg = new GradientDrawable();
+            float r = px(d, 16);
+            float k = px(d, 4);
+            bg.setCornerRadii(new float[]{r, r, k, k, r, r, r, r});
+            bg.setColor(SEKUNDER);
+            t.setBackground(bg);
+            t.setPadding(px(d, 12), px(d, 9), px(d, 12), px(d, 9));
+        } else {
+            t.setTextColor(T_BADAN);
+            t.setLineSpacing(px(d, 3), 1f);
+            t.setTextIsSelectable(true);
+            t.setPadding(px(d, 2), px(d, 2), px(d, 2), px(d, 2));
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = px(d, 6);
+        lp.topMargin = px(d, 12);
         lp.gravity = aku ? Gravity.END : Gravity.START;
         t.setLayoutParams(lp);
         isi.addView(t);
@@ -2094,8 +3033,12 @@ public final class JcAiSolver {
         jalan = false;
         gen++;
         batal();
+        hentikanDenyut();
         if (tvPlay != null) {
             tvPlay.setText("\u25B6");
+        }
+        if (tombolStop != null) {
+            tombolStop.setVisibility(View.GONE);
         }
         atur(s, warna);
     }
