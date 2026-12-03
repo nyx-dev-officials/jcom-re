@@ -318,6 +318,8 @@ public final class JcAiSolver {
 
     private static int nomor;
     private static long mulaiTanya;
+    private static StringBuilder kumpul;
+    private static String kumpulLalu = "";
     private static int total;
     private static int dijawab;
     private static int poin = 2;
@@ -1277,7 +1279,12 @@ public final class JcAiSolver {
         });
     }
 
-    /** Code 14: copy every soal found on the page and ask for all answers in one message. */
+    /**
+     * Code 14: walk the exam and collect every soal, then ask the AI for all answers at once.
+     * The CBT only keeps the current question in the DOM, so "all" means clicking Next through
+     * the exam: read, next, wait, repeat. It stops when the text stops changing (last question or
+     * a confirm dialog blocked the click) and is capped at 100 questions.
+     */
     public static void salinSemua(Activity a, WebView w) {
         if (a == null) {
             return;
@@ -1286,32 +1293,86 @@ public final class JcAiSolver {
         if (web == null) {
             return;
         }
-        web.evaluateJavascript(JS_SEMUA, new ValueCallback<String>() {
+        kumpul = new StringBuilder();
+        kumpulLalu = "";
+        atur("Kumpul soal…", BIRU);
+        jalanKumpul(0);
+    }
+
+    private static void jalanKumpul(final int kali) {
+        if (web == null || kali > 100) {
+            selesaiKumpul();
+            return;
+        }
+        web.evaluateJavascript(JS_SALIN, new ValueCallback<String>() {
             public void onReceiveValue(String v) {
                 String teks = "";
+                int n = 0;
                 try {
                     Object o = new JSONTokener(v).nextValue();
                     if (o instanceof String) {
-                        teks = new JSONObject((String) o).optString("t", "");
+                        JSONObject j = new JSONObject((String) o);
+                        teks = j.optString("t", "");
+                        n = j.optInt("n", 0);
                     }
                 } catch (Throwable t) {
                     teks = "";
                 }
-                if (teks.trim().length() < 3) {
-                    atur("Soal tidak terbaca", MERAH);
+                String rapi = teks.replace('\r', ' ').trim();
+                if (rapi.length() < 3) {
+                    selesaiKumpul();
                     return;
                 }
-                final String papan = teks.trim();
-                salinPapan(papan);
-                final String prompt = "Ini semua soal di halaman ujian. Jawab semuanya: nomor lalu "
-                        + "huruf jawaban yang benar (A-E), satu baris per "
-                        + "soal, tanpa penjelasan.\n\n" + papan;
-                UI.post(new Runnable() {
+                if (rapi.equals(kumpulLalu)) {
+                    selesaiKumpul();
+                    return;
+                }
+                kumpulLalu = rapi;
+                kumpul.append(n > 0 ? ("Soal " + n) : ("Soal " + (kali + 1)))
+                        .append('\n').append(rapi).append("\n\n");
+                atur("Kumpul " + (kali + 1), BIRU);
+                UI.postDelayed(new Runnable() {
                     public void run() {
-                        chatTok = 800;
-                        chat(prompt, true);
+                        klikLanjut(kali);
                     }
-                });
+                }, 350);
+            }
+        });
+    }
+
+    private static void klikLanjut(final int kali) {
+        if (web == null) {
+            selesaiKumpul();
+            return;
+        }
+        web.evaluateJavascript(JS_NEXT, new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                if (v == null || v.indexOf("ok") < 0) {
+                    selesaiKumpul();
+                    return;
+                }
+                UI.postDelayed(new Runnable() {
+                    public void run() {
+                        jalanKumpul(kali + 1);
+                    }
+                }, 900);
+            }
+        });
+    }
+
+    private static void selesaiKumpul() {
+        final String isi = kumpul == null ? "" : kumpul.toString().trim();
+        if (isi.length() < 3) {
+            atur("Soal tidak terbaca", MERAH);
+            return;
+        }
+        salinPapan(isi);
+        atur("Tersalin " + (isi.length() / 100) + "00 char", KUNING);
+        UI.post(new Runnable() {
+            public void run() {
+                chatTok = 900;
+                chat("Ini soal-soal ujian yang berhasil dikumpulkan. Jawab semuanya, satu baris "
+                        + "per nomor, format: nomor huruf. Tanpa penjelasan.\n\n" + isi, true);
             }
         });
     }
@@ -1694,8 +1755,10 @@ public final class JcAiSolver {
         }
 
         if (opsi.length < 2 || soal.length() < 3) {
-            // No question on screen: say so instead of pretending the exam is finished.
-            henti("Tidak ada soal", KUNING);
+            // The structured reader missed the options (this CBT renders them inline, e.g.
+            // "A. Ketuhanan ..." on one line). Fall back to the copied text, which code 13
+            // already proves readable.
+            bacaTeks(g);
             return;
         }
         if (targetSoal > 0 && dijawab >= targetSoal) {
@@ -1772,6 +1835,119 @@ public final class JcAiSolver {
             });
         }
         b.show();
+    }
+
+    /**
+     * Second chance for the question: read the block code 13 copies (`JS_SALIN`) and parse it in
+     * Java. If copying works for the user, auto-solve now works too.
+     */
+    private static void bacaTeks(final int g) {
+        if (web == null) {
+            henti("Tidak ada soal", KUNING);
+            return;
+        }
+        web.evaluateJavascript(JS_SALIN, new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                if (!jalan || g != gen) {
+                    return;
+                }
+                String teks = "";
+                int n = 0;
+                try {
+                    Object o = new JSONTokener(v).nextValue();
+                    if (o instanceof String) {
+                        JSONObject j = new JSONObject((String) o);
+                        teks = j.optString("t", "");
+                        n = j.optInt("n", 0);
+                    }
+                } catch (Throwable t) {
+                    teks = "";
+                }
+                if (n > 0) {
+                    nomor = n;
+                }
+                if (!dariTeks(teks) || opsi.length < 2 || soal.length() < 3) {
+                    henti("Tidak ada soal", KUNING);
+                    return;
+                }
+                atur(posisi(), BIRU);
+                tanya(g);
+            }
+        });
+    }
+
+    /**
+     * Parse a copied soal block into question + options. Accepts the inline layout the real CBT
+     * uses ("A. Ketuhanan Yang Maha Esa" on one line) as well as a bare "A." line with the text on
+     * following lines. Returns false when fewer than two options were found.
+     */
+    private static boolean dariTeks(String teks) {
+        if (teks == null) {
+            return false;
+        }
+        String[] baris = teks.split("\n");
+        String[] opt = new String[5];
+        int dapat = 0;
+        int terakhir = -1;
+        StringBuilder q = new StringBuilder();
+        for (int i = 0; i < baris.length; i++) {
+            String t = baris[i].replace('\t', ' ').trim();
+            if (t.length() == 0) {
+                continue;
+            }
+            String lo = t.toLowerCase();
+            if (lo.indexOf("ukuran font") >= 0 || lo.startsWith("soal nomor")
+                    || lo.startsWith("ragu") || lo.startsWith("sebelumnya")
+                    || lo.startsWith("selanjutnya") || lo.startsWith("sisa waktu")
+                    || lo.startsWith("jawaban anda")) {
+                continue;
+            }
+            int idx = -1;
+            if (t.length() >= 2 && "ABCDE".indexOf(t.charAt(0)) >= 0
+                    && (t.charAt(1) == '.' || t.charAt(1) == ')' || t.charAt(1) == ' ')) {
+                idx = "ABCDE".indexOf(t.charAt(0));
+            }
+            if (idx >= 0 && opt[idx] == null) {
+                opt[idx] = idx >= 0 ? t.substring(2).trim() : t;
+                terakhir = idx;
+                dapat++;
+                continue;
+            }
+            if (terakhir >= 0 && opt[terakhir] != null) {
+                opt[terakhir] = (opt[terakhir] + " " + t).trim();
+            } else {
+                q.append(t).append(' ');
+            }
+        }
+        if (dapat < 2) {
+            return false;
+        }
+        for (int i = 0; i < dapat; i++) {
+            if (opt[i] == null) {
+                // letters must be contiguous from A: jsPilih clicks by index, not by letter
+                return false;
+            }
+        }
+        StringBuilder o = new StringBuilder();
+        for (int i = 0; i < 5; i++) {
+            if (opt[i] != null) {
+                if (o.length() > 0) {
+                    o.append('\u0000');
+                }
+                o.append(opt[i]);
+            }
+        }
+        soal = q.toString().trim();
+        opsi = o.toString().split("\u0000");
+        if (opsi.length == 0) {
+            return false;
+        }
+        for (int i = 0; i < opsi.length; i++) {
+            if (opsi[i].trim().length() == 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void tanya(final int g) {

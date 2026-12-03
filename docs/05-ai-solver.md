@@ -18,7 +18,7 @@ Type in the "Keluar ujian" dialog:
 |---|---|
 | `11` | toggle the floating AI pill (open ⇄ close + reset) |
 | `13` | copy the current soal 1:1 (question + A-E) to the clipboard **and** send it to the AI |
-| `14` | copy every soal on the page and ask for all answers in one message (slower) |
+| `14` | walk the exam (read → Next → wait) and collect every soal, then ask for all answers in one message (slow, ends on your last question) |
 | `15` | check GitHub for a newer release now; always reports ("Sudah versi terbaru" / update dialog) |
 | `12` | toggle the safety pin: `startLockTask()` ⇄ `stopLockTask()`, with a toast |
 | `152298` | real exit (`performHardExit`) |
@@ -49,7 +49,9 @@ Draggable, clamped to the screen.
 **Long-press `💬`**
   opens the key dialog, so a Gemini key can be added even though OpenRouter is baked in.
 - `13` (exit dialog) copies the current soal 1:1 and sends it to the chat automatically; `14`
-  copies every soal block on the page and asks for all answers in one message (larger token cap).
+  walks the exam — read soal, click Next, wait 0.9 s, repeat (cap 100) until the text stops
+  changing — then copies everything and asks for all answers in one message (larger token cap).
+  It never clicks Selesai/Submit.
   `15` runs the update check on demand (`cekPembaruan()` → `cekUpdate(true)`), attaches the
   activity with `siap()` first so it works before the pill has ever been opened, and reports via
   Toast when there is nothing new; the automatic check stays silent.
@@ -195,6 +197,12 @@ read DOM (question, 5 options, number, total)
   → poll "Soal nomor" up to ~1.6 s until it changes
   → repeat
 ```
+
+If the DOM reader returns fewer than 2 options or under 3 characters of question, the step is
+retried once against `JS_SALIN` (the block code `13` copies) and parsed as text in Java
+(`dariTeks`). The inline layout is why: this CBT writes `A. Ketuhanan Yang Maha Esa` on one line,
+while the structured reader only accepted a bare `A.` with the text on the next line — so copying
+worked while solving said "Tidak ada soal".
 
 Never clicks `selesai / akhiri / kumpul / submit / keluar / logout`. Every step is
 generation-checked; pause/kill drops in-flight results.

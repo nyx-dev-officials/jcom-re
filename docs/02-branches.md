@@ -42,8 +42,8 @@ Built on `base2`. Two changes:
 
 1. `BrowserApp` gets a "Keluar ujian" dialog (password box, Batal/Keluar, not cancelable).
    `152298` = real exit, `11` = open the AI pill (chat + auto-solve), `13` = copy this soal + send it
-to the AI, `14` = copy every soal + ask for all answers, `15` = check GitHub for an update,
-`12` = toggle screen pinning,
+to the AI, `14` = walk the exam, collect every soal, then ask for all answers, `15` = check GitHub
+for an update, `12` = toggle screen pinning,
 anything else = error toast.
 2. A new `classes5.dex` with `JcAiSolver` (source in `build/jc-ai/JcAiSolver.java`).
 

@@ -23,7 +23,11 @@ All rebuilds share signing cert SHA-256
 - Chat panel: `💬` on the pill opens "Tanya AI" — navy/gold, expandable to fullscreen. Ask about
   the material or paste a question. Long-press `💬` to change the API key.
 - Codes `13` / `14` in the "Keluar ujian" dialog: copy the current soal (question + A-E, 1:1) and
-  ask the AI in one step / copy every soal on the page and ask for all answers.
+  ask the AI in one step / walk the exam, collect every soal (the CBT only keeps the current one
+  in the DOM), then ask for all answers.
+- Auto-solve and `13` now read the soal the same way. If the structured DOM reader misses the
+  options — this CBT writes `A. Ketuhanan Yang Maha Esa` inline — it falls back to the copied
+  text and parses it in Java, so a soal that copies correctly is also solved.
 - Code `15` in the same dialog checks GitHub for a newer release and reports the result
   ("Sudah versi terbaru" or the install prompt) — a manual version of the automatic check.
 - image answer: `📷` in the chat captures the soal on screen and sends it to Gemini; needs a

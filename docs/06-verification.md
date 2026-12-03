@@ -9,8 +9,8 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
 | `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,670,019 | `d2e39943ff5424ca7ac0d0f8f2904bf2` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,670,019 | `d403fe00c8542ee31955c19039811702` |
+| `build/jcom-v1-ai-signed.apk` | 32,670,019 | `ff01705105e8c850a808c8584fe49ac7` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,670,019 | `a490755bf6159954783abb41dca2d86c` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -44,6 +44,9 @@ All rebuilds are signed with cert SHA-256
 | audit pass (2nd call) | same probe, `app` mode | 15/20 — worse than one pass, default off |
 | code 13/14 wired | dexdump of `classes3.dex` | `kode()` invokes `JcAiSolver.salinKeAi` and `salinSemua` |
 | code 15 wired | dexdump of `classes3.dex` | `kode()` invokes `JcAiSolver.cekPembaruan` (manual update check) |
+| auto-solve text fallback | dex scan of `classes5.dex` | `bacaTeks` + `dariTeks` present; when `JS_BACA` yields < 2 options or < 3 chars, the soal is re-read with `JS_SALIN` (the same function code 13 copies) and parsed in Java |
+| inline option layout parsed | offline port of `dariTeks`, 3 layouts | `A. text` inline, bare `A.` + text on the next line, numbered question: all give the right question + 5 options |
+| code 14 walks the exam | dexdump of `classes5.dex` | `salinSemua` → `jalanKumpul` → `JS_SALIN`/`JS_NEXT`, 350 ms read gap + 900 ms settle, cap 100, stops when the text repeats |
 | updater compiled | dex scan | `api.github.com`, `unduh`, download-complete receiver present |
 | install permission | `aapt2 dump permissions` | `REQUEST_INSTALL_PACKAGES` in both AI builds |
 | update signature check | dex scan | `File update tidak valid`, `tandaTanganSama` present |

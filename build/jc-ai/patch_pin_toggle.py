@@ -184,7 +184,9 @@ PIN = '''    const-string v0, "12"
 '''
 
 
-def kode_method(has_ai):
+def kode_method(has_ai, updater=False):
+    updater = updater or has_ai
+    nxt = ':cek15' if updater else ':cek12'
     ai = ''
     if has_ai:
         ai = '''    const-string v0, "11"
@@ -214,7 +216,7 @@ def kode_method(has_ai):
     const-string v0, "14"
     invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
-    if-eqz v0, :cek15
+    if-eqz v0, ''' + nxt + '''
 
     iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
     invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->salinSemua(Landroid/app/Activity;Landroid/webkit/WebView;)V
@@ -222,15 +224,21 @@ def kode_method(has_ai):
     const/4 v0, 0x1
     return v0
 
-    :cek15
+'''
+    upd = ''
+    if updater:
+        panggil = ('''    iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
+    invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->cekPembaruan(Landroid/app/Activity;Landroid/webkit/WebView;)V
+''' if has_ai else
+                 '''    invoke-static {p0}, Lcom/jcomdroid_universal/jh/JcUpdater;->cek(Landroid/app/Activity;)V
+''')
+        upd = '''    :cek15
     const-string v0, "15"
     invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
     if-eqz v0, :cek12
 
-    iget-object v1, p0, Lcom/jcomdroid_universal/jh/BrowserApp;->webView:Landroid/webkit/WebView;
-    invoke-static {p0, v1}, Lcom/jcomdroid_universal/jh/JcAiSolver;->cekPembaruan(Landroid/app/Activity;Landroid/webkit/WebView;)V
-
+''' + panggil + '''
     const/4 v0, 0x1
     return v0
 
@@ -238,7 +246,7 @@ def kode_method(has_ai):
 '''
     return ('.method public kode(Ljava/lang/String;)Z\n'
             '    .locals 3\n\n'
-            + ai + PIN +
+            + ai + upd + PIN +
             '\n    :bukan\n'
             '    const/4 v0, 0x0\n\n'
             '    return v0\n.end method')
@@ -255,9 +263,12 @@ def replace_method(s, signature, body):
 
 
 def main():
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    flags = [a for a in sys.argv[1:] if a.startswith('--')]
+    if len(args) != 1:
         sys.exit(__doc__)
-    project = sys.argv[1].rstrip('/\\')
+    updater = '--updater' in flags
+    project = args[0].rstrip('/\\')
     jhd = os.path.join(project, 'smali', 'classes3', *PKG.split('/'))
     ba_path = os.path.join(jhd, 'BrowserApp.smali')
     ba = rd(ba_path)
@@ -285,8 +296,8 @@ def main():
             sys.exit('onOptionsItemSelected anchor missing')
         ba = ba.replace(anchor, wrap + anchor, 1)
 
-    # 4. kode(): 11 (optional) + 12
-    new_kode = kode_method(has_ai)
+    # 4. kode(): 11 (optional) + 15 (optional) + 12
+    new_kode = kode_method(has_ai, updater)
     replaced = replace_method(ba, '.method public kode(Ljava/lang/String;)Z', new_kode)
     if replaced is None:
         anchor = '.method public onOptionsItemSelected(Landroid/view/MenuItem;)Z'
@@ -295,7 +306,7 @@ def main():
         ba = replaced
 
     wr(ba_path, ba)
-    print('pin toggle patched: ai=%s' % has_ai)
+    print('pin toggle patched: ai=%s updater=%s' % (has_ai, updater))
 
 
 if __name__ == '__main__':
