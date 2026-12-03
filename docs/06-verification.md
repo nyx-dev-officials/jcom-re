@@ -8,9 +8,9 @@ Everything here was checked on 2026-12-02 on Windows with the toolchain in `docs
 | File | Bytes | MD5 |
 |---|---|---|
 | `jcom-original.apk` | 33,149,443 | `ada4c04e49a192650501fbe4629b6f90` |
-| `build/jcom-v1-locked-signed.apk` | 32,596,233 | `9f333ce0919a0321b4bdde0636ac973e` |
-| `build/jcom-v1-ai-signed.apk` | 32,670,019 | `ff01705105e8c850a808c8584fe49ac7` |
-| `build/jcom-v1-ai-clone-signed.apk` | 32,670,019 | `a490755bf6159954783abb41dca2d86c` |
+| `build/jcom-v1-locked-signed.apk` | 32,608,579 | `a80e7b1aed057a9dfcb5a215e4195601` |
+| `build/jcom-v1-ai-signed.apk` | 32,670,019 | `62c0de142dff6a93134966a1f4c5fb0c` |
+| `build/jcom-v1-ai-clone-signed.apk` | 32,670,019 | `9afeba56ad4eb7e8efe82bcc9004c80b` |
 
 All rebuilds are signed with cert SHA-256
 `2f2c94b4e52d51d03b540574c688ab3b1338908bb44220ec4b0b05c13ac9fbf0` (DN
@@ -25,6 +25,7 @@ All rebuilds are signed with cert SHA-256
 | Claim | How | Result |
 |---|---|---|
 | Original package/version | `aapt2 dump badging` | `com.jcomdroid_universal.jh` 31 (31.0), minSdk 26, targetSdk 36 |
+| Rebuilds are version 32 | `aapt2 dump badging` | all three report `versionCode 32` / `32.0`, so the updater can offer them to an installed 31 |
 | Rebuilds are signed | `apksigner verify --print-certs` | v2+v3, cert SHA-256 above |
 | Original is Play-signed / PairIP | manifest + `apksigner` | different cert, `com.pairip.application.Application` |
 | v1-ai carries `JcAiSolver` | dex scan of `classes5.dex` | 12 nested classes, model strings present |
@@ -53,6 +54,7 @@ All rebuilds are signed with cert SHA-256
 | image answer path | dexdump | `gambarSoal`, `panggilGambar`, `badanGambar` present; `inline_data` in dex |
 | release tooling | `bump_version.py --show` | reports `31 31.0` for both `/tmp/jcom` trees |
 | `12` toggle present | dex scan of `classes3.dex` | `JcKode` + `startLockTask` present in v1, v1-ai, clone |
+| locked build has an updater | dex scan of `classes5.dex` + `classes3.dex` | `JcUpdater` present, `JcAiSolver` absent, `kode()` invokes `JcUpdater.cek`; asset name `jcom-v1-locked-signed.apk` hardcoded |
 | v1-ai and clone keep the AI pill | dex scan | `JcAiSolver;->buka` reachable from `BrowserApp.kode` |
 | `solver.js` matches the Java | `extract_js.py` regeneration | byte-identical |
 | Mechanics harness | `run-tests.html` (50/40/30) | pass, 0 anomalies, target 80 reached |

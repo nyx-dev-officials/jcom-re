@@ -8,7 +8,7 @@ Only the original is Play-signed, so installing over it requires uninstalling fi
 | APK | Base | Purpose |
 |---|---|---|
 | `jcom-original.apk` | Play Store | untouched reference, for diffing |
-| `jcom-v1-locked-signed.apk` | `base2v1` | 1:1 rebuild + activation code + exit dialog (`152298` / `12`) |
+| `jcom-v1-locked-signed.apk` | `base2v1` | 1:1 rebuild + activation code + exit dialog (`152298` / `12` / `15` update check) |
 | `jcom-v1-ai-signed.apk` | `base2` | v1 + "Keluar ujian" dialog + AI solver (`classes5.dex`): chat, multi-answer auto-solve |
 | `jcom-v1-ai-clone-signed.apk` | `base2clone` | v1-ai under app ID `…jh.ai`, installs beside v1 |
 
@@ -19,9 +19,10 @@ Only `Splash` is patched. Before the splash proceeds, `Splash.mintaKode()` shows
 `SharedPreferences("jc").getBoolean("akt", false)` and continues. A wrong code shows
 "Kode aktivasi salah" and kills the process after 2 s. One-time per install.
 
-Everything else in v1 is byte-for-byte the rebuild the author ran (the 1:1 build), with one
-addition: the exit dialog accepts `152298` (leave) and `12` (toggle screen pinning). There is no
-`11` because v1 has no solver.
+Everything else in v1 is byte-for-byte the rebuild the author ran (the 1:1 build), with two
+additions: the exit dialog accepts `152298` (leave), `12` (toggle screen pinning) and `15` (check
+GitHub for a newer release, via `JcUpdater` in `classes5.dex`). There is no `11` because v1 has no
+solver.
 
 ## `12` — safety pin toggle
 

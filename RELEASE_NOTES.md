@@ -1,6 +1,6 @@
-# JCom Droid Sekolah rebuild — v31.0-r1
+# JCom Droid Sekolah rebuild - v32.0-r1
 
-Rebuilt v31.0 (`versionCode 31`) with an optional AI exam solver and an offline CBT test
+Rebuilt v32.0 (`versionCode 32`) with an optional AI exam solver and an offline CBT test
 harness. Unofficial; see the disclaimer in the README.
 
 ## Assets
@@ -8,7 +8,7 @@ harness. Unofficial; see the disclaimer in the README.
 | File | Package | Purpose |
 |---|---|---|
 | `jcom-original.apk` | `com.jcomdroid_universal.jh` | Untouched Play-signed original. **Do not install over a rebuild.** |
-| `jcom-v1-locked-signed.apk` | `com.jcomdroid_universal.jh` | 1:1 rebuild + activation `152298` + exit dialog (`152298` / `12`) |
+| `jcom-v1-locked-signed.apk` | `com.jcomdroid_universal.jh` | 1:1 rebuild + activation `152298` + exit dialog (`152298` / `12` / `15` update check) |
 | `jcom-v1-ai-signed.apk` | `com.jcomdroid_universal.jh` | v1 + exit dialog (`152298` / `11` / `12`) + AI solver + chat |
 | `jcom-v1-ai-clone-signed.apk` | `com.jcomdroid_universal.jh.ai` | Same as v1-ai but installs **beside** v1; no activation dialog, identical launcher label |
 
@@ -46,7 +46,8 @@ All rebuilds share signing cert SHA-256
 - If the page shows no readable question, the pill says **"Tidak ada soal"** instead of pretending
   the exam finished. A question that is detected is answered and the pill shows its letter.
 - Exit dialog codes: `152298` leave, `11` open the AI pill, `12` toggle screen pinning
-  (safety on/off). `v1` has `152298` + `12` only.
+  (safety on/off). `v1` has `152298` + `12` + `15`; its `15` downloads
+  `jcom-v1-locked-signed.apk` only, so the locked build can never pull the AI build over itself.
 - Offline harness `test/fake-ujian/` — mechanics test (selectors, clicking, next, target stop)
   and a live accuracy probe (`ai_probe.py`). `test/ekonomi/` — 20 PGK questions plus
   `probe_gemini.py` / `ekonomi.html` for measuring real accuracy.

@@ -76,7 +76,7 @@ java -cp "$SDK/build-tools/36.0.0/lib/d8.jar" com.android.tools.r8.D8 \
 ## Canonical builds
 
 ```bash
-# plain v1 (activation + exit dialog + 12 safety toggle) — needs base2v1
+# plain v1 (activation + exit dialog + 12 safety toggle + 15 update check) — needs base2v1
 bash build/jc-ai/build_v1.sh
 
 # v1-ai

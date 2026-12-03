@@ -2682,34 +2682,6 @@ public final class JcAiSolver {
                     + "return JSON.stringify({n:n,t:out.join('\\n')});"
                     + "}catch(e){return JSON.stringify({n:0,t:''});}})()";
 
-    /**
-     * All question blocks on the page. Walks every container whose text contains "Soal nomor"
-     * and keeps only the deepest ones, so a wrapper div is not counted twice. Line breaks are
-     * preserved and each line is trimmed; duplicates (same first 100 chars) are dropped.
-     */
-    private static final String JS_SEMUA =
-            "(function(){try{"
-                    + "var out=[];var seen={};"
-                    + "var all=[].slice.call(document.querySelectorAll('div,section,article,li,td'));"
-                    + "for(var i=0;i<all.length;i++){var e=all[i];"
-                    + "var tc=e.textContent||'';"
-                    + "if(tc.indexOf('Soal nomor')<0||tc.length>60000)continue;"
-                    + "var kids=e.children,dalam=false;"
-                    + "for(var j=0;j<kids.length;j++){"
-                    + "if((kids[j].textContent||'').indexOf('Soal nomor')>=0){dalam=true;break;}}"
-                    + "if(dalam)continue;"
-                    + "var t=e.innerText||tc;var ls=t.split('\\n');var keep=[];"
-                    + "for(var k=0;k<ls.length;k++){var s=ls[k].replace(/^[ \\t]+/,'')"
-                    + ".replace(/[ \\t]+$/,'');if(s)keep.push(s);}"
-                    + "var blok=keep.join('\\n');"
-                    + "if(blok.length<20)continue;"
-                    + "var key=blok.replace(/\\s+/g,' ').substring(0,100);"
-                    + "if(seen[key])continue;seen[key]=1;out.push(blok);}"
-                    + "if(!out.length){var b=document.body?document.body.innerText:'';"
-                    + "if(b.length>3)out.push(b.trim());}"
-                    + "return JSON.stringify({t:out.join('\\n\\n---\\n\\n')});"
-                    + "}catch(e){return JSON.stringify({t:''});}})()";
-
     private static String jsPilih(int idx) {
         return "(function(i){try{" + JS_VIS
                 + "var ins=[].slice.call(document.querySelectorAll('input[type=radio],input[type=checkbox]'))"
